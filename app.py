@@ -1,13 +1,15 @@
 import streamlit as st
 from streamlit_autorefresh import st_autorefresh
 from PIL import Image
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 import numpy as np
 import cv2
 import feedparser
 import hmac
 import time
+import io
+import base64
 
 st.set_page_config(
     page_title="TSM TRADER 99",
@@ -54,8 +56,17 @@ if not st.session_state.authenticated:
 
     st.stop()
 
-# ---------- AUTO REFRESH ----------
-st_autorefresh(interval=1000, key="clock_refresh")
+# ---------- STATE INIT ----------
+if "market_mode" not in st.session_state:
+    st.session_state.market_mode = "OTC"
+if "scan_cache" not in st.session_state:
+    st.session_state.scan_cache = {}
+if "is_scanning" not in st.session_state:
+    st.session_state.is_scanning = False
+
+# Pause clock autorefresh while actively scanning so it never stalls or loops
+if not st.session_state.is_scanning:
+    st_autorefresh(interval=1000, key="clock_refresh")
 
 # ---------- CUSTOM STYLE ----------
 st.markdown("""
@@ -106,18 +117,62 @@ div.stButton > button:hover {
     border-radius: 12px;
     text-align: center;
 }
-@keyframes scanPulse {
-    0% { box-shadow: 0 0 0 0 rgba(57, 255, 20, 0.45); border-color: #39ff14; }
-    50% { box-shadow: 0 0 18px 2px rgba(57, 255, 20, 0.25); border-color: #8aff75; }
-    100% { box-shadow: 0 0 0 0 rgba(57, 255, 20, 0.45); border-color: #39ff14; }
+.chart-overlay-wrapper {
+    position: relative;
+    width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 2px solid #39ff14;
+    box-shadow: 0 0 18px rgba(57, 255, 20, 0.35);
+    margin: 8px 0 14px 0;
 }
-.scan-animation-box {
-    background: rgba(16, 39, 25, 0.45);
-    border: 1.5px solid #39ff14;
-    border-radius: 14px;
-    padding: 18px;
-    margin: 12px 0;
-    animation: scanPulse 1.2s infinite ease-in-out;
+.chart-overlay-wrapper img {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+.scan-grid-tint {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(rgba(57, 255, 20, 0.10) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(57, 255, 20, 0.10) 1px, transparent 1px);
+    background-size: 28px 28px;
+    pointer-events: none;
+}
+.scan-beam {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 18%;
+    background: linear-gradient(
+        to bottom,
+        rgba(57, 255, 20, 0.0),
+        rgba(57, 255, 20, 0.38),
+        rgba(57, 255, 20, 0.0)
+    );
+    border-top: 2px solid #39ff14;
+    border-bottom: 2px solid #8aff75;
+    animation: scanBeamMove 1.4s linear infinite;
+    pointer-events: none;
+}
+@keyframes scanBeamMove {
+    0% { top: -18%; }
+    100% { top: 100%; }
+}
+.scan-badge-top {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: rgba(7, 11, 9, 0.85);
+    color: #39ff14;
+    border: 1px solid #39ff14;
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 0.5px;
+    pointer-events: none;
 }
 </style>
 """, unsafe_allow_html=True)
@@ -169,9 +224,6 @@ st.divider()
 # ---------- MARKET MODE ----------
 st.subheader("SELECT MARKET MODE")
 
-if "market_mode" not in st.session_state:
-    st.session_state.market_mode = "OTC"
-
 col1, col2 = st.columns(2)
 
 with col1:
@@ -197,9 +249,8 @@ def check_high_impact_news():
             title = entry.get("title", "")
             summary = entry.get("summary", "")
             combined = f"{title} {summary}".lower()
-            if "high" in combined or "red" in combined or "usd" in combined or "eur" in combined:
-                if "high" in combined:
-                    high_impact_items.append(title)
+            if "high" in combined:
+                high_impact_items.append(title)
         return True, high_impact_items[:4]
     except Exception:
         return False, []
@@ -219,6 +270,25 @@ else:
     st.caption("OTC Market selected: Official economic news calendar does not drive OTC quotes.")
 
 st.divider()
+
+
+def image_to_base64_jpeg(pil_img, quality=80):
+    buf = io.BytesIO()
+    rgb_img = pil_img.convert("RGB")
+    rgb_img.thumbnail((900, 1400))
+    rgb_img.save(buf, format="JPEG", quality=quality)
+    return base64.b64encode(buf.getvalue()).decode("utf-8")
+
+
+def render_scanning_overlay_html(b64_img, status_text):
+    return f"""
+    <div class="chart-overlay-wrapper">
+        <img src="data:image/jpeg;base64,{b64_img}" alt="Scanning Chart" />
+        <div class="scan-grid-tint"></div>
+        <div class="scan-beam"></div>
+        <div class="scan-badge-top">SCANNING CHART • {status_text}</div>
+    </div>
+    """
 
 
 def analyze_chart_region(region_rgb):
@@ -282,13 +352,12 @@ def detect_structure_and_patterns(chart_rgb):
 
     all_bars.sort(key=lambda item: item["cx"])
 
-    # Trend detection based on vertical position (lower y = higher price on screen)
     if len(all_bars) >= 6:
         early_slice = all_bars[: len(all_bars) // 2]
         late_slice = all_bars[len(all_bars) // 2 :]
         early_y = np.mean([item["cy"] for item in early_slice])
         late_y = np.mean([item["cy"] for item in late_slice])
-        y_shift = early_y - late_y  # positive => price moved higher
+        y_shift = early_y - late_y
 
         if y_shift > h * 0.04:
             trend = "UPTREND"
@@ -299,7 +368,6 @@ def detect_structure_and_patterns(chart_rgb):
     else:
         trend = "INSUFFICIENT STRUCTURE"
 
-    # Volatility estimation from candle heights and area dispersion
     if len(all_bars) >= 4:
         heights = np.array([item["h"] for item in all_bars], dtype=np.float32)
         avg_h = float(np.mean(heights))
@@ -315,7 +383,6 @@ def detect_structure_and_patterns(chart_rgb):
     else:
         volatility = "NORMAL VOLATILITY"
 
-    # Pattern detection on recent candles
     patterns = []
     if len(all_bars) >= 2:
         prev_c = all_bars[-2]
@@ -360,13 +427,11 @@ def compute_signal_result(image_array, market_mode):
     """Computes full signal and diagnostic metrics from chart array."""
     height, width, _ = image_array.shape
 
-    # Main chart candle body area
     main_chart = image_array[
         int(height * 0.16):int(height * 0.64),
         int(width * 0.04):int(width * 0.88)
     ]
 
-    # Right-side recent candles area (closer to active price line)
     recent_chart = image_array[
         int(height * 0.16):int(height * 0.64),
         int(width * 0.52):int(width * 0.86)
@@ -376,7 +441,6 @@ def compute_signal_result(image_array, market_mode):
     rec_bull, rec_bear, rec_total, _, _ = analyze_chart_region(recent_chart)
     trend, volatility, patterns, bar_count = detect_structure_and_patterns(main_chart)
 
-    # Weighted score combining broader chart structure and recent candle action
     if rec_total > 40:
         bullish_score = (main_bull * 0.40) + (rec_bull * 0.60)
         bearish_score = (main_bear * 0.40) + (rec_bear * 0.60)
@@ -441,9 +505,6 @@ uploaded = st.file_uploader(
     help="Upload a readable chart screenshot."
 )
 
-if "scan_cache" not in st.session_state:
-    st.session_state.scan_cache = {}
-
 if uploaded is not None:
 
     try:
@@ -451,44 +512,48 @@ if uploaded is not None:
         image_array = np.array(image)
         upload_token = f"{uploaded.name}_{uploaded.size}_{st.session_state.market_mode}"
 
-        st.image(
-            image,
-            caption="Uploaded Chart Screenshot",
-            use_container_width=True
-        )
-
         st.divider()
         st.subheader("TSM TRADER 99 AI SIGNAL ENGINE")
 
         if upload_token not in st.session_state.scan_cache:
-            scan_placeholder = st.empty()
+            st.session_state.is_scanning = True
+            b64_img = image_to_base64_jpeg(image)
+            overlay_slot = st.empty()
+            status_slot = st.empty()
             progress_bar = st.progress(0)
 
+            # Total = 5.5s (strictly within 5-6s, never exceeds 6s)
             stages = [
-                (0.20, 1.1, "STEP 1/5 — Extracting chart frame & candle bodies..."),
-                (0.42, 1.1, "STEP 2/5 — Detecting market trend direction (UP/DOWN/RANGE)..."),
-                (0.65, 1.1, "STEP 3/5 — Checking volatility & abnormal price spikes..."),
-                (0.85, 1.1, "STEP 4/5 — Scanning candlestick patterns & recent price zone..."),
-                (1.00, 1.1, "STEP 5/5 — Finalizing weighted AI signal & confidence..."),
+                (0.20, 1.1, "1/5 CANDLES", "Scanning candle bodies & chart geometry..."),
+                (0.42, 1.1, "2/5 TREND", "Detecting market trend direction..."),
+                (0.65, 1.1, "3/5 VOLATILITY", "Checking volatility & price spikes..."),
+                (0.85, 1.1, "4/5 PATTERNS", "Analyzing candlestick patterns & recent zone..."),
+                (1.00, 1.1, "5/5 FINALIZING", "Calculating weighted AI signal..."),
             ]
 
-            for pct, step_delay, stage_msg in stages:
-                scan_placeholder.markdown(
-                    f"""
-                    <div class="scan-animation-box">
-                        <h3 style="margin:0 0 6px 0; color:#39ff14;">DEEP CHART SCANNING IN PROGRESS...</h3>
-                        <p style="margin:0; font-size:15px; color:#e6ffe6;">{stage_msg}</p>
-                    </div>
-                    """,
+            for pct, step_delay, badge_lbl, desc_msg in stages:
+                overlay_slot.markdown(
+                    render_scanning_overlay_html(b64_img, badge_lbl),
                     unsafe_allow_html=True,
                 )
+                status_slot.caption(desc_msg)
                 progress_bar.progress(pct)
-                time.sleep(step_delay)  # 5 steps * 1.1s = 5.5s (strictly within 5-6s)
+                time.sleep(step_delay)
 
             result = compute_signal_result(image_array, st.session_state.market_mode)
             st.session_state.scan_cache[upload_token] = result
-            scan_placeholder.empty()
+            st.session_state.is_scanning = False
+
+            overlay_slot.empty()
+            status_slot.empty()
             progress_bar.empty()
+
+        # Show scanned chart image cleanly after scan finishes
+        st.image(
+            image,
+            caption="Scanned Chart Screenshot",
+            use_container_width=True
+        )
 
         res = st.session_state.scan_cache[upload_token]
 
@@ -517,9 +582,11 @@ if uploaded is not None:
         )
 
     except Exception as error:
+        st.session_state.is_scanning = False
         st.error(f"Image processing failed: {error}")
 
 else:
+    st.session_state.is_scanning = False
     st.info(
         "Upload a chart screenshot to begin image processing and signal generation."
     )
