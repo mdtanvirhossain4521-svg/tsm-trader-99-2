@@ -7,6 +7,7 @@ import numpy as np
 import cv2
 import feedparser
 import hmac
+import time
 
 st.set_page_config(
     page_title="TSM TRADER 99",
@@ -104,6 +105,19 @@ div.stButton > button:hover {
     padding: 20px;
     border-radius: 12px;
     text-align: center;
+}
+@keyframes scanPulse {
+    0% { box-shadow: 0 0 0 0 rgba(57, 255, 20, 0.45); border-color: #39ff14; }
+    50% { box-shadow: 0 0 18px 2px rgba(57, 255, 20, 0.25); border-color: #8aff75; }
+    100% { box-shadow: 0 0 0 0 rgba(57, 255, 20, 0.45); border-color: #39ff14; }
+}
+.scan-animation-box {
+    background: rgba(16, 39, 25, 0.45);
+    border: 1.5px solid #39ff14;
+    border-radius: 14px;
+    padding: 18px;
+    margin: 12px 0;
+    animation: scanPulse 1.2s infinite ease-in-out;
 }
 </style>
 """, unsafe_allow_html=True)
@@ -342,6 +356,82 @@ def detect_structure_and_patterns(chart_rgb):
     return trend, volatility, patterns, len(all_bars)
 
 
+def compute_signal_result(image_array, market_mode):
+    """Computes full signal and diagnostic metrics from chart array."""
+    height, width, _ = image_array.shape
+
+    # Main chart candle body area
+    main_chart = image_array[
+        int(height * 0.16):int(height * 0.64),
+        int(width * 0.04):int(width * 0.88)
+    ]
+
+    # Right-side recent candles area (closer to active price line)
+    recent_chart = image_array[
+        int(height * 0.16):int(height * 0.64),
+        int(width * 0.52):int(width * 0.86)
+    ]
+
+    main_bull, main_bear, main_total, _, _ = analyze_chart_region(main_chart)
+    rec_bull, rec_bear, rec_total, _, _ = analyze_chart_region(recent_chart)
+    trend, volatility, patterns, bar_count = detect_structure_and_patterns(main_chart)
+
+    # Weighted score combining broader chart structure and recent candle action
+    if rec_total > 40:
+        bullish_score = (main_bull * 0.40) + (rec_bull * 0.60)
+        bearish_score = (main_bear * 0.40) + (rec_bear * 0.60)
+    else:
+        bullish_score = main_bull
+        bearish_score = main_bear
+
+    pattern_text = ", ".join(patterns)
+    if "Bullish Engulfing" in patterns or "3 Consecutive Bullish Candles" in patterns:
+        bullish_score = min(bullish_score + 3.5, 95.0)
+        bearish_score = max(100.0 - bullish_score, 5.0)
+    elif "Bearish Engulfing" in patterns or "3 Consecutive Bearish Candles" in patterns:
+        bearish_score = min(bearish_score + 3.5, 95.0)
+        bullish_score = max(100.0 - bearish_score, 5.0)
+
+    diff = bullish_score - bearish_score
+
+    if "HIGH VOLATILITY" in volatility:
+        signal = "WAIT / HIGH VOLATILITY"
+        confidence = 54.0
+        box_class = "signal-box-wait"
+        signal_color = "#ffaa00"
+    elif diff > 4.0 and rec_bear < 62.0:
+        signal = "BUY (CALL)"
+        confidence = round(min(max(55.0 + abs(diff) * 1.1, 56.0), 86.0), 1)
+        box_class = "signal-box-buy"
+        signal_color = "#39ff14"
+    elif diff < -4.0 and rec_bull < 62.0:
+        signal = "SELL (PUT)"
+        confidence = round(min(max(55.0 + abs(diff) * 1.1, 56.0), 86.0), 1)
+        box_class = "signal-box-sell"
+        signal_color = "#ff4d4d"
+    else:
+        signal = "WAIT / MIXED MOMENTUM"
+        confidence = round(max(50.0, 62.0 - abs(diff)), 1)
+        box_class = "signal-box-wait"
+        signal_color = "#ffaa00"
+
+    return {
+        "market_mode": market_mode,
+        "signal": signal,
+        "confidence": confidence,
+        "box_class": box_class,
+        "signal_color": signal_color,
+        "bullish_score": bullish_score,
+        "bearish_score": bearish_score,
+        "trend": trend,
+        "volatility": volatility,
+        "bar_count": bar_count,
+        "pattern_text": pattern_text,
+        "rec_bull": rec_bull,
+        "rec_bear": rec_bear,
+    }
+
+
 # ---------- SCREENSHOT UPLOAD & AI SIGNAL ENGINE ----------
 st.subheader("UPLOAD CHART SCREENSHOT")
 
@@ -351,11 +441,15 @@ uploaded = st.file_uploader(
     help="Upload a readable chart screenshot."
 )
 
+if "scan_cache" not in st.session_state:
+    st.session_state.scan_cache = {}
+
 if uploaded is not None:
 
     try:
         image = Image.open(uploaded).convert("RGB")
         image_array = np.array(image)
+        upload_token = f"{uploaded.name}_{uploaded.size}_{st.session_state.market_mode}"
 
         st.image(
             image,
@@ -366,86 +460,60 @@ if uploaded is not None:
         st.divider()
         st.subheader("TSM TRADER 99 AI SIGNAL ENGINE")
 
-        height, width, _ = image_array.shape
+        if upload_token not in st.session_state.scan_cache:
+            scan_placeholder = st.empty()
+            progress_bar = st.progress(0)
 
-        # Main chart candle body area
-        main_chart = image_array[
-            int(height * 0.16):int(height * 0.64),
-            int(width * 0.04):int(width * 0.88)
-        ]
+            stages = [
+                (0.20, 1.1, "STEP 1/5 — Extracting chart frame & candle bodies..."),
+                (0.42, 1.1, "STEP 2/5 — Detecting market trend direction (UP/DOWN/RANGE)..."),
+                (0.65, 1.1, "STEP 3/5 — Checking volatility & abnormal price spikes..."),
+                (0.85, 1.1, "STEP 4/5 — Scanning candlestick patterns & recent price zone..."),
+                (1.00, 1.1, "STEP 5/5 — Finalizing weighted AI signal & confidence..."),
+            ]
 
-        # Right-side recent candles area (closer to active price line)
-        recent_chart = image_array[
-            int(height * 0.16):int(height * 0.64),
-            int(width * 0.52):int(width * 0.86)
-        ]
+            for pct, step_delay, stage_msg in stages:
+                scan_placeholder.markdown(
+                    f"""
+                    <div class="scan-animation-box">
+                        <h3 style="margin:0 0 6px 0; color:#39ff14;">DEEP CHART SCANNING IN PROGRESS...</h3>
+                        <p style="margin:0; font-size:15px; color:#e6ffe6;">{stage_msg}</p>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+                progress_bar.progress(pct)
+                time.sleep(step_delay)  # 5 steps * 1.1s = 5.5s (strictly within 5-6s)
 
-        main_bull, main_bear, main_total, _, _ = analyze_chart_region(main_chart)
-        rec_bull, rec_bear, rec_total, _, _ = analyze_chart_region(recent_chart)
-        trend, volatility, patterns, bar_count = detect_structure_and_patterns(main_chart)
+            result = compute_signal_result(image_array, st.session_state.market_mode)
+            st.session_state.scan_cache[upload_token] = result
+            scan_placeholder.empty()
+            progress_bar.empty()
 
-        # Weighted score combining broader chart structure and recent candle action
-        if rec_total > 40:
-            bullish_score = (main_bull * 0.40) + (rec_bull * 0.60)
-            bearish_score = (main_bear * 0.40) + (rec_bear * 0.60)
-        else:
-            bullish_score = main_bull
-            bearish_score = main_bear
-
-        # Slight pattern nudge
-        pattern_text = ", ".join(patterns)
-        if "Bullish Engulfing" in patterns or "3 Consecutive Bullish Candles" in patterns:
-            bullish_score = min(bullish_score + 3.5, 95.0)
-            bearish_score = max(100.0 - bullish_score, 5.0)
-        elif "Bearish Engulfing" in patterns or "3 Consecutive Bearish Candles" in patterns:
-            bearish_score = min(bearish_score + 3.5, 95.0)
-            bullish_score = max(100.0 - bearish_score, 5.0)
-
-        diff = bullish_score - bearish_score
-
-        if "HIGH VOLATILITY" in volatility:
-            signal = "WAIT / HIGH VOLATILITY"
-            confidence = 54.0
-            box_class = "signal-box-wait"
-            signal_color = "#ffaa00"
-        elif diff > 4.0 and rec_bear < 62.0:
-            signal = "BUY (CALL)"
-            confidence = round(min(max(55.0 + abs(diff) * 1.1, 56.0), 86.0), 1)
-            box_class = "signal-box-buy"
-            signal_color = "#39ff14"
-        elif diff < -4.0 and rec_bull < 62.0:
-            signal = "SELL (PUT)"
-            confidence = round(min(max(55.0 + abs(diff) * 1.1, 56.0), 86.0), 1)
-            box_class = "signal-box-sell"
-            signal_color = "#ff4d4d"
-        else:
-            signal = "WAIT / MIXED MOMENTUM"
-            confidence = round(max(50.0, 62.0 - abs(diff)), 1)
-            box_class = "signal-box-wait"
-            signal_color = "#ffaa00"
+        res = st.session_state.scan_cache[upload_token]
 
         st.markdown(f"""
-            <div class="{box_class}">
-                <h2 style="color: {signal_color}; margin: 0;">SIGNAL: {signal}</h2>
-                <p style="font-size: 18px; margin: 6px 0;">Workspace: <b>{st.session_state.market_mode}</b></p>
-                <p style="font-size: 16px; margin: 0;">AI Confidence Score: <b>{confidence}%</b></p>
+            <div class="{res['box_class']}">
+                <h2 style="color: {res['signal_color']}; margin: 0;">SIGNAL: {res['signal']}</h2>
+                <p style="font-size: 18px; margin: 6px 0;">Workspace: <b>{res['market_mode']}</b></p>
+                <p style="font-size: 16px; margin: 0;">AI Confidence Score: <b>{res['confidence']}%</b></p>
             </div>
         """, unsafe_allow_html=True)
 
         col_m1, col_m2 = st.columns(2)
-        col_m1.metric("Bullish Weight", f"{round(bullish_score, 1)}%")
-        col_m2.metric("Bearish Weight", f"{round(bearish_score, 1)}%")
+        col_m1.metric("Bullish Weight", f"{round(res['bullish_score'], 1)}%")
+        col_m2.metric("Bearish Weight", f"{round(res['bearish_score'], 1)}%")
 
         st.markdown("#### Market Structure & Pattern Diagnostics")
         d1, d2, d3 = st.columns(3)
-        d1.metric("Detected Trend", trend)
-        d2.metric("Volatility State", volatility)
-        d3.metric("Candle Bodies Found", str(bar_count))
+        d1.metric("Detected Trend", res["trend"])
+        d2.metric("Volatility State", res["volatility"])
+        d3.metric("Candle Bodies Found", str(res["bar_count"]))
 
-        st.info(f"**Detected Patterns:** {pattern_text}")
+        st.info(f"**Detected Patterns:** {res['pattern_text']}")
 
         st.caption(
-            f"Recent Zone — Bullish: {round(rec_bull, 1)}% | Bearish: {round(rec_bear, 1)}%"
+            f"Recent Zone — Bullish: {round(res['rec_bull'], 1)}% | Bearish: {round(res['rec_bear'], 1)}%"
         )
 
     except Exception as error:
@@ -461,4 +529,4 @@ st.divider()
 # ---------- FOOTER ----------
 st.caption(
     "TSM TRADER 99 | Private Chart Analysis Workspace"
-    )
+        )
