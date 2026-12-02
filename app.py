@@ -1,10 +1,11 @@
 import streamlit as st
-import streamlit.components.v1 as components
 from streamlit_autorefresh import st_autorefresh
 from PIL import Image
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 import numpy as np
+import cv2
+import feedparser
 import hmac
 
 st.set_page_config(
@@ -84,15 +85,22 @@ div.stButton > button:hover {
     padding: 15px;
 }
 .signal-box-buy {
-    background-color: rgba(0, 255, 0, 0.1);
+    background-color: rgba(57, 255, 20, 0.12);
     border: 2px solid #39ff14;
     padding: 20px;
     border-radius: 12px;
     text-align: center;
 }
 .signal-box-sell {
-    background-color: rgba(255, 0, 0, 0.1);
+    background-color: rgba(255, 77, 77, 0.12);
     border: 2px solid #ff4d4d;
+    padding: 20px;
+    border-radius: 12px;
+    text-align: center;
+}
+.signal-box-wait {
+    background-color: rgba(255, 170, 0, 0.12);
+    border: 2px solid #ffaa00;
     padding: 20px;
     border-radius: 12px;
     text-align: center;
@@ -105,7 +113,11 @@ try:
     logo = Image.open("tsm_logo.png")
     st.image(logo, width=180)
 except Exception:
-    st.warning("Logo file not found.")
+    try:
+        logo = Image.open("logo.png")
+        st.image(logo, width=180)
+    except Exception:
+        st.warning("Logo file not found.")
 
 st.markdown(
     "<h1 style='text-align:center'>TSM TRADER 99</h1>",
@@ -124,7 +136,6 @@ st.markdown(
 utc_now = datetime.now(timezone.utc)
 bd_now = utc_now.astimezone(ZoneInfo("Asia/Dhaka"))
 
-# Live 1-minute candle countdown calculation
 current_sec = bd_now.second
 remaining_sec = 59 - current_sec
 candle_timer_str = f"00:{remaining_sec:02d}"
@@ -161,7 +172,175 @@ st.success(
     f"Selected Workspace: {st.session_state.market_mode}"
 )
 
+
+@st.cache_data(ttl=300)
+def check_high_impact_news():
+    """Checks Forex Factory feed for high-impact news alerts."""
+    try:
+        feed = feedparser.parse("https://nfs.faireconomy.media/ff_calendar_thisweek.xml")
+        high_impact_items = []
+        for entry in getattr(feed, "entries", []):
+            title = entry.get("title", "")
+            summary = entry.get("summary", "")
+            combined = f"{title} {summary}".lower()
+            if "high" in combined or "red" in combined or "usd" in combined or "eur" in combined:
+                if "high" in combined:
+                    high_impact_items.append(title)
+        return True, high_impact_items[:4]
+    except Exception:
+        return False, []
+
+
+if st.session_state.market_mode == "REAL":
+    news_ok, news_list = check_high_impact_news()
+    if news_ok and news_list:
+        st.warning(
+            "High-Impact News Alert (REAL Market): " + " | ".join(news_list)
+        )
+    else:
+        st.info(
+            "REAL Market News Status: No live high-impact alert fetched or feed unavailable. Check economic calendar before trading."
+        )
+else:
+    st.caption("OTC Market selected: Official economic news calendar does not drive OTC quotes.")
+
 st.divider()
+
+
+def analyze_chart_region(region_rgb):
+    r = region_rgb[:, :, 0].astype(np.int32)
+    g = region_rgb[:, :, 1].astype(np.int32)
+    b = region_rgb[:, :, 2].astype(np.int32)
+
+    green_mask = (g > r + 28) & (g > b + 25) & (g > 85)
+    red_mask = (r > g + 28) & (r > b + 20) & (r > 85)
+
+    green_px = int(np.sum(green_mask))
+    red_px = int(np.sum(red_mask))
+    total_px = green_px + red_px
+
+    if total_px > 50:
+        bull_pct = (green_px / total_px) * 100.0
+        bear_pct = (red_px / total_px) * 100.0
+    else:
+        bull_pct = 50.0
+        bear_pct = 50.0
+
+    return bull_pct, bear_pct, total_px, green_mask, red_mask
+
+
+def extract_candle_bars(mask, min_area=20):
+    """Extracts candle body bounding boxes sorted left-to-right."""
+    uint_mask = (mask.astype(np.uint8)) * 255
+    num_labels, _, stats, centroids = cv2.connectedComponentsWithStats(uint_mask)
+    bars = []
+    for i in range(1, num_labels):
+        x, y, w, h, area = stats[i]
+        if area >= min_area and h >= 4:
+            bars.append({
+                "x": int(x),
+                "y": int(y),
+                "w": int(w),
+                "h": int(h),
+                "area": int(area),
+                "cx": float(centroids[i][0]),
+                "cy": float(centroids[i][1]),
+            })
+    bars.sort(key=lambda item: item["cx"])
+    return bars
+
+
+def detect_structure_and_patterns(chart_rgb):
+    """Detects trend direction, volatility level, and recent candle patterns."""
+    h, w, _ = chart_rgb.shape
+    _, _, _, g_mask, r_mask = analyze_chart_region(chart_rgb)
+
+    g_bars = extract_candle_bars(g_mask, min_area=18)
+    r_bars = extract_candle_bars(r_mask, min_area=18)
+
+    all_bars = []
+    for b in g_bars:
+        b["type"] = "BULL"
+        all_bars.append(b)
+    for b in r_bars:
+        b["type"] = "BEAR"
+        all_bars.append(b)
+
+    all_bars.sort(key=lambda item: item["cx"])
+
+    # Trend detection based on vertical position (lower y = higher price on screen)
+    if len(all_bars) >= 6:
+        early_slice = all_bars[: len(all_bars) // 2]
+        late_slice = all_bars[len(all_bars) // 2 :]
+        early_y = np.mean([item["cy"] for item in early_slice])
+        late_y = np.mean([item["cy"] for item in late_slice])
+        y_shift = early_y - late_y  # positive => price moved higher
+
+        if y_shift > h * 0.04:
+            trend = "UPTREND"
+        elif y_shift < -h * 0.04:
+            trend = "DOWNTREND"
+        else:
+            trend = "SIDEWAYS / RANGING"
+    else:
+        trend = "INSUFFICIENT STRUCTURE"
+
+    # Volatility estimation from candle heights and area dispersion
+    if len(all_bars) >= 4:
+        heights = np.array([item["h"] for item in all_bars], dtype=np.float32)
+        avg_h = float(np.mean(heights))
+        max_h = float(np.max(heights))
+        rel_vol = avg_h / max(float(h), 1.0)
+
+        if max_h > avg_h * 2.2 or rel_vol > 0.14:
+            volatility = "HIGH VOLATILITY / SPIKE"
+        elif rel_vol < 0.035:
+            volatility = "LOW VOLATILITY / DOJI ZONE"
+        else:
+            volatility = "NORMAL VOLATILITY"
+    else:
+        volatility = "NORMAL VOLATILITY"
+
+    # Pattern detection on recent candles
+    patterns = []
+    if len(all_bars) >= 2:
+        prev_c = all_bars[-2]
+        last_c = all_bars[-1]
+
+        if (
+            prev_c["type"] == "BEAR"
+            and last_c["type"] == "BULL"
+            and last_c["h"] >= prev_c["h"] * 1.15
+            and last_c["y"] <= prev_c["y"] + 4
+        ):
+            patterns.append("Bullish Engulfing")
+
+        if (
+            prev_c["type"] == "BULL"
+            and last_c["type"] == "BEAR"
+            and last_c["h"] >= prev_c["h"] * 1.15
+            and last_c["y"] <= prev_c["y"] + 4
+        ):
+            patterns.append("Bearish Engulfing")
+
+        if last_c["w"] > 0 and (last_c["h"] / max(last_c["w"], 1)) > 4.5:
+            patterns.append("Strong Momentum Candle")
+
+        if last_c["h"] <= 6:
+            patterns.append("Small / Doji-like Body")
+
+    if len(all_bars) >= 3:
+        last_three_types = [item["type"] for item in all_bars[-3:]]
+        if last_three_types == ["BULL", "BULL", "BULL"]:
+            patterns.append("3 Consecutive Bullish Candles")
+        elif last_three_types == ["BEAR", "BEAR", "BEAR"]:
+            patterns.append("3 Consecutive Bearish Candles")
+
+    if not patterns:
+        patterns.append("Standard Price Action")
+
+    return trend, volatility, patterns, len(all_bars)
+
 
 # ---------- SCREENSHOT UPLOAD & AI SIGNAL ENGINE ----------
 st.subheader("UPLOAD CHART SCREENSHOT")
@@ -184,62 +363,90 @@ if uploaded is not None:
             use_container_width=True
         )
 
-        # ---------- TSM TRADER 99 AI PREDICTION LOGIC (BALANCED & ACCURATE) ----------
         st.divider()
         st.subheader("TSM TRADER 99 AI SIGNAL ENGINE")
 
         height, width, _ = image_array.shape
-        
-        # Focus purely on the active candle chart body area
-        chart_crop = image_array[int(height * 0.15):int(height * 0.62), int(width * 0.05):int(width * 0.95)]
 
-        r = chart_crop[:, :, 0].astype(np.int32)
-        g = chart_crop[:, :, 1].astype(np.int32)
-        b = chart_crop[:, :, 2].astype(np.int32)
-        
-        # Refined masks to strictly target true candle body colors and eliminate background bias
-        green_mask = (g > r + 30) & (g > b + 30) & (g > 90)
-        red_mask = (r > g + 30) & (r > b + 20) & (r > 90)
-        
-        green_count = np.sum(green_mask)
-        red_count = np.sum(red_mask)
-        total_candles_pixels = green_count + red_count
+        # Main chart candle body area
+        main_chart = image_array[
+            int(height * 0.16):int(height * 0.64),
+            int(width * 0.04):int(width * 0.88)
+        ]
 
-        if total_candles_pixels > 100:
-            bullish_ratio = (green_count / total_candles_pixels) * 100
-            bearish_ratio = (red_count / total_candles_pixels) * 100
+        # Right-side recent candles area (closer to active price line)
+        recent_chart = image_array[
+            int(height * 0.16):int(height * 0.64),
+            int(width * 0.52):int(width * 0.86)
+        ]
+
+        main_bull, main_bear, main_total, _, _ = analyze_chart_region(main_chart)
+        rec_bull, rec_bear, rec_total, _, _ = analyze_chart_region(recent_chart)
+        trend, volatility, patterns, bar_count = detect_structure_and_patterns(main_chart)
+
+        # Weighted score combining broader chart structure and recent candle action
+        if rec_total > 40:
+            bullish_score = (main_bull * 0.40) + (rec_bull * 0.60)
+            bearish_score = (main_bear * 0.40) + (rec_bear * 0.60)
         else:
-            bullish_ratio = 50.0
-            bearish_ratio = 50.0
+            bullish_score = main_bull
+            bearish_score = main_bear
 
-        # Fair and balanced decision threshold
-        if bullish_ratio > bearish_ratio + 1.5:
+        # Slight pattern nudge
+        pattern_text = ", ".join(patterns)
+        if "Bullish Engulfing" in patterns or "3 Consecutive Bullish Candles" in patterns:
+            bullish_score = min(bullish_score + 3.5, 95.0)
+            bearish_score = max(100.0 - bullish_score, 5.0)
+        elif "Bearish Engulfing" in patterns or "3 Consecutive Bearish Candles" in patterns:
+            bearish_score = min(bearish_score + 3.5, 95.0)
+            bullish_score = max(100.0 - bearish_score, 5.0)
+
+        diff = bullish_score - bearish_score
+
+        if "HIGH VOLATILITY" in volatility:
+            signal = "WAIT / HIGH VOLATILITY"
+            confidence = 54.0
+            box_class = "signal-box-wait"
+            signal_color = "#ffaa00"
+        elif diff > 4.0 and rec_bear < 62.0:
             signal = "BUY (CALL)"
-            confidence = min(round(50 + (bullish_ratio - bearish_ratio) * 1.3, 2), 95.0)
+            confidence = round(min(max(55.0 + abs(diff) * 1.1, 56.0), 86.0), 1)
             box_class = "signal-box-buy"
             signal_color = "#39ff14"
-        elif bearish_ratio > bullish_ratio + 1.5:
+        elif diff < -4.0 and rec_bull < 62.0:
             signal = "SELL (PUT)"
-            confidence = min(round(50 + (bearish_ratio - bullish_ratio) * 1.3, 2), 95.0)
+            confidence = round(min(max(55.0 + abs(diff) * 1.1, 56.0), 86.0), 1)
             box_class = "signal-box-sell"
             signal_color = "#ff4d4d"
         else:
-            signal = "CONSOLIDATION / WAIT"
-            confidence = 55.0
-            box_class = "signal-box-buy"
+            signal = "WAIT / MIXED MOMENTUM"
+            confidence = round(max(50.0, 62.0 - abs(diff)), 1)
+            box_class = "signal-box-wait"
             signal_color = "#ffaa00"
 
         st.markdown(f"""
             <div class="{box_class}">
                 <h2 style="color: {signal_color}; margin: 0;">SIGNAL: {signal}</h2>
-                <p style="font-size: 18px; margin: 5px 0;">Workspace: <b>{st.session_state.market_mode}</b></p>
+                <p style="font-size: 18px; margin: 6px 0;">Workspace: <b>{st.session_state.market_mode}</b></p>
                 <p style="font-size: 16px; margin: 0;">AI Confidence Score: <b>{confidence}%</b></p>
             </div>
         """, unsafe_allow_html=True)
 
         col_m1, col_m2 = st.columns(2)
-        col_m1.metric("Bullish Momentum", f"{round(bullish_ratio, 1)}%")
-        col_m2.metric("Bearish Momentum", f"{round(bearish_ratio, 1)}%")
+        col_m1.metric("Bullish Weight", f"{round(bullish_score, 1)}%")
+        col_m2.metric("Bearish Weight", f"{round(bearish_score, 1)}%")
+
+        st.markdown("#### Market Structure & Pattern Diagnostics")
+        d1, d2, d3 = st.columns(3)
+        d1.metric("Detected Trend", trend)
+        d2.metric("Volatility State", volatility)
+        d3.metric("Candle Bodies Found", str(bar_count))
+
+        st.info(f"**Detected Patterns:** {pattern_text}")
+
+        st.caption(
+            f"Recent Zone — Bullish: {round(rec_bull, 1)}% | Bearish: {round(rec_bear, 1)}%"
+        )
 
     except Exception as error:
         st.error(f"Image processing failed: {error}")
@@ -254,4 +461,4 @@ st.divider()
 # ---------- FOOTER ----------
 st.caption(
     "TSM TRADER 99 | Private Chart Analysis Workspace"
-)
+            )
