@@ -1,5 +1,4 @@
 import streamlit as st
-import streamlit.components.v1 as components
 from streamlit_autorefresh import st_autorefresh
 from PIL import Image
 from datetime import datetime, timezone
@@ -13,8 +12,8 @@ import io
 import base64
 
 st.set_page_config(
-    page_title="root@tsm99:~# TSM_TRADER_99",
-    page_icon="💀",
+    page_title="TSM TRADER 99",
+    page_icon="📈",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
@@ -40,326 +39,241 @@ def image_to_base64_jpeg(pil_img, quality=75):
     return base64.b64encode(buf.getvalue()).decode("utf-8")
 
 
-def render_matrix_terminal_canvas(logo_b64, mode="AUTH"):
-    """Renders real Matrix falling code canvas + live hacker terminal readout."""
-    img_tag = (
-        f'<img src="data:image/png;base64,{logo_b64}" class="t-logo" />'
-        if logo_b64
-        else '<div class="t-logo-fallback">TSM99</div>'
-    )
-    if mode == "AUTH":
-        title_line = "TSM_TRADER_99 // ROOT_ACCESS_SHELL"
-        sub_line = "root@kali-tsm99:~# ./inject_vision_kernel.sh --stealth"
-        logs_js = """
-            "[OK] Loading neural_candle_scanner.ko ...",
-            "[OK] Hooking Quotex UTC NTP stream [113.234.99.1] ...",
-            "[WARN] Firewall Level-4 detected -> RSA-4096 key required",
-            "[WAIT] Listening on tty1 for operator passkey..."
-        """
-        height_px = 295
-    else:
-        title_line = "TSM_TRADER_99 // ACTIVE_EXPLOIT_CONSOLE"
-        sub_line = "root@kali-tsm99:~# tail -f /var/log/quotex_ai_engine.log"
-        logs_js = """
-            "[LIVE] Vision daemon PID 9941 attached to chart buffer",
-            "[SYNC] UTC + Asia/Dhaka clock lock verified (1000ms tick)",
-            "[SCAN] Multi-zone pixel matrix + trend + spike filter armed",
-            "[READY] Awaiting target chart screenshot payload..."
-        """
-        height_px = 250
-
-    html_code = f"""
-    <!DOCTYPE html>
-    <html>
-    <head>
-    <style>
-        * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-        body {{
-            background: #020503;
-            font-family: 'Courier New', Courier, monospace;
-            color: #39ff14;
-            overflow: hidden;
-        }}
-        .term-box {{
-            position: relative;
-            width: 100%;
-            height: {height_px}px;
-            border: 1.5px solid #39ff14;
-            border-radius: 10px;
-            overflow: hidden;
-            box-shadow: 0 0 22px rgba(57, 255, 20, 0.32), inset 0 0 20px rgba(57, 255, 20, 0.12);
-            background: #020604;
-        }}
-        canvas {{
-            position: absolute;
-            top: 0; left: 0;
-            width: 100%; height: 100%;
-            opacity: 0.42;
-        }}
-        .term-bar {{
-            position: relative;
-            z-index: 3;
-            background: rgba(8, 24, 14, 0.92);
-            border-bottom: 1px solid #39ff14;
-            padding: 6px 12px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 11px;
-        }}
-        .dots span {{
-            display: inline-block;
-            width: 9px; height: 9px;
-            border-radius: 50%;
-            margin-right: 5px;
-        }}
-        .d-r {{ background: #ff3b3b; }}
-        .d-y {{ background: #ffbd2e; }}
-        .d-g {{ background: #39ff14; box-shadow: 0 0 6px #39ff14; }}
-        .term-body {{
-            position: relative;
-            z-index: 3;
-            padding: 12px 14px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            text-align: center;
-        }}
-        .t-logo {{
-            width: 78px;
-            height: 78px;
-            border-radius: 50%;
-            border: 2px solid #39ff14;
-            box-shadow: 0 0 18px #39ff14;
-            object-fit: cover;
-            margin-bottom: 8px;
-            animation: pulseLogo 2s infinite alternate;
-        }}
-        .t-logo-fallback {{
-            width: 78px; height: 78px;
-            border-radius: 50%;
-            border: 2px solid #39ff14;
-            display: flex; align-items: center; justify-content: center;
-            font-weight: bold; font-size: 18px;
-            margin-bottom: 8px;
-        }}
-        @keyframes pulseLogo {{
-            from {{ box-shadow: 0 0 10px #39ff14; transform: scale(0.98); }}
-            to {{ box-shadow: 0 0 26px #39ff14; transform: scale(1.03); }}
-        }}
-        .t-title {{
-            font-size: 18px;
-            font-weight: bold;
-            letter-spacing: 1.5px;
-            text-shadow: 0 0 10px #39ff14;
-            margin-bottom: 4px;
-        }}
-        .t-cmd {{
-            font-size: 11.5px;
-            color: #9eff8c;
-            margin-bottom: 8px;
-        }}
-        .t-logs {{
-            width: 100%;
-            background: rgba(2, 10, 5, 0.86);
-            border: 1px dashed rgba(57, 255, 20, 0.45);
-            border-radius: 6px;
-            padding: 7px 10px;
-            text-align: left;
-            font-size: 11px;
-            line-height: 1.45;
-            color: #7dff6b;
-        }}
-        .cursor {{
-            display: inline-block;
-            width: 7px;
-            height: 12px;
-            background: #39ff14;
-            animation: blink 0.8s infinite;
-            vertical-align: middle;
-        }}
-        @keyframes blink {{
-            0%, 49% {{ opacity: 1; }}
-            50%, 100% {{ opacity: 0; }}
-        }}
-    </style>
-    </head>
-    <body>
-    <div class="term-box">
-        <canvas id="matrix"></canvas>
-        <div class="term-bar">
-            <div class="dots"><span class="d-r"></span><span class="d-y"></span><span class="d-g"></span>root@tsm99:~#</div>
-            <div>TOR-TUNNEL: ACTIVE // 256-BIT</div>
-        </div>
-        <div class="term-body">
-            {img_tag}
-            <div class="t-title">{title_line}</div>
-            <div class="t-cmd">{sub_line} <span class="cursor"></span></div>
-            <div class="t-logs" id="logArea"></div>
-        </div>
-    </div>
-    <script>
-        const canvas = document.getElementById('matrix');
-        const ctx = canvas.getContext('2d');
-        canvas.width = window.innerWidth;
-        canvas.height = {height_px};
-        const chars = '01アイウエオカキクケコサシスセソタチツテト99TSM#$%&*<>';
-        const fontSize = 13;
-        const columns = Math.floor(canvas.width / fontSize);
-        const drops = Array(columns).fill(1);
-
-        function drawMatrix() {{
-            ctx.fillStyle = 'rgba(2, 6, 4, 0.14)';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.fillStyle = '#39ff14';
-            ctx.font = fontSize + 'px monospace';
-            for (let i = 0; i < drops.length; i++) {{
-                const text = chars[Math.floor(Math.random() * chars.length)];
-                ctx.fillText(text, i * fontSize, drops[i] * fontSize);
-                if (drops[i] * fontSize > canvas.height && Math.random() > 0.96) {{
-                    drops[i] = 0;
-                }}
-                drops[i]++;
-            }}
-        }}
-        setInterval(drawMatrix, 45);
-
-        const lines = [{logs_js}];
-        const logArea = document.getElementById('logArea');
-        let idx = 0;
-        function showNextLine() {{
-            if (idx < lines.length) {{
-                const div = document.createElement('div');
-                div.textContent = lines[idx];
-                logArea.appendChild(div);
-                idx++;
-                setTimeout(showNextLine, 380);
-            }}
-        }}
-        showNextLine();
-    </script>
-    </body>
-    </html>
-    """
-    components.html(html_code, height=height_px + 8)
-
-
 if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
 
 st.markdown(
     """
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+
 .stApp {
-    background-color: #020503 !important;
-    background-image:
-        linear-gradient(rgba(57, 255, 20, 0.04) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(57, 255, 20, 0.04) 1px, transparent 1px);
-    background-size: 20px 20px;
-    color: #39ff14 !important;
-    font-family: 'Courier New', Courier, monospace !important;
+    background:
+        radial-gradient(circle at 50% 0%, rgba(57, 255, 20, 0.12), transparent 55%),
+        linear-gradient(180deg, #050907 0%, #070d0a 60%, #040706 100%);
+    color: #e8fff0;
+    font-family: 'Share Tech Mono', monospace, sans-serif;
 }
 
-h1, h2, h3, p, label, span, div {
-    font-family: 'Courier New', Courier, monospace !important;
+.cyber-bg-grid {
+    position: fixed;
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(57, 255, 20, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(57, 255, 20, 0.035) 1px, transparent 1px);
+    background-size: 32px 32px;
+    pointer-events: none;
+    z-index: 0;
 }
 
 h1, h2, h3 {
     color: #39ff14 !important;
-    text-shadow: 0 0 10px rgba(57, 255, 20, 0.45);
+    letter-spacing: 1px;
 }
 
-.hack-line-header {
-    border-top: 1px solid #39ff14;
-    border-bottom: 1px solid #39ff14;
-    background: rgba(5, 18, 9, 0.92);
-    padding: 7px 12px;
-    margin: 8px 0 12px 0;
-    font-size: 13px;
+@keyframes radarSpin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+@keyframes radarSpinReverse {
+    0% { transform: rotate(360deg); }
+    100% { transform: rotate(0deg); }
+}
+
+@keyframes cardPulse {
+    0% { box-shadow: 0 0 14px rgba(57, 255, 20, 0.22); }
+    50% { box-shadow: 0 0 26px rgba(57, 255, 20, 0.42); }
+    100% { box-shadow: 0 0 14px rgba(57, 255, 20, 0.22); }
+}
+
+@keyframes scanSweep {
+    0% { top: -20%; }
+    100% { top: 110%; }
+}
+
+@keyframes ledPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.25; }
+}
+
+.auth-hero-box {
+    max-width: 520px;
+    margin: 14px auto 12px auto;
+    padding: 24px 18px;
+    border-radius: 16px;
+    background: rgba(8, 17, 12, 0.90);
+    border: 1.5px solid #39ff14;
+    position: relative;
+    overflow: hidden;
+    text-align: center;
+    animation: cardPulse 2.8s infinite ease-in-out;
+}
+
+.top-brand-box {
+    background: rgba(8, 17, 12, 0.88);
+    border: 1.5px solid rgba(57, 255, 20, 0.55);
+    border-radius: 16px;
+    padding: 18px 16px;
+    margin-bottom: 12px;
+    position: relative;
+    overflow: hidden;
+    text-align: center;
+    animation: cardPulse 3.2s infinite ease-in-out;
+}
+
+.sweep-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 18%;
+    background: linear-gradient(to bottom, rgba(57, 255, 20, 0), rgba(57, 255, 20, 0.16), rgba(57, 255, 20, 0));
+    animation: scanSweep 3.4s linear infinite;
+    pointer-events: none;
+}
+
+.radar-stage {
+    position: relative;
+    width: 164px;
+    height: 164px;
+    margin: 10px auto 14px auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.radar-ring-1 {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px dashed #39ff14;
+    animation: radarSpin 9s linear infinite;
+}
+
+.radar-ring-2 {
+    position: absolute;
+    inset: 10px;
+    border-radius: 50%;
+    border: 1.5px dotted rgba(158, 255, 140, 0.75);
+    animation: radarSpinReverse 6s linear infinite;
+}
+
+.logo-orb {
+    position: relative;
+    z-index: 2;
+    width: 124px;
+    height: 124px;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 2px solid #39ff14;
+    background: #040806;
+    box-shadow: 0 0 20px rgba(57, 255, 20, 0.42);
+}
+
+.logo-orb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.status-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 11px;
+    color: #39ff14;
+    background: rgba(57, 255, 20, 0.10);
+    border: 1px solid rgba(57, 255, 20, 0.5);
+    margin-bottom: 8px;
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #39ff14;
+    animation: ledPulse 1.2s infinite;
+}
+
+.section-bar {
+    border-left: 3px solid #39ff14;
+    padding: 6px 12px;
+    margin: 10px 0 12px 0;
+    background: linear-gradient(90deg, rgba(57, 255, 20, 0.11), transparent);
+    border-radius: 0 8px 8px 0;
     font-weight: bold;
     color: #39ff14;
-    letter-spacing: 1px;
-    box-shadow: 0 0 12px rgba(57, 255, 20, 0.18);
+    letter-spacing: 0.8px;
 }
 
 div.stButton > button {
-    background: #041208 !important;
-    color: #39ff14 !important;
-    border: 1.5px solid #39ff14 !important;
-    border-radius: 6px !important;
-    min-height: 46px;
-    font-weight: bold !important;
-    letter-spacing: 1.2px;
-    box-shadow: 0 0 12px rgba(57, 255, 20, 0.25);
+    background: linear-gradient(180deg, #12301e 0%, #0b1d12 100%);
+    color: #39ff14;
+    border: 1.5px solid #39ff14;
+    border-radius: 12px;
+    min-height: 48px;
+    font-weight: bold;
+    letter-spacing: 0.8px;
+    box-shadow: 0 0 12px rgba(57, 255, 20, 0.18);
 }
 
 div.stButton > button:hover {
-    background: #39ff14 !important;
-    color: #020503 !important;
-    box-shadow: 0 0 22px #39ff14;
-}
-
-input[type="password"] {
-    background-color: #030c06 !important;
-    color: #39ff14 !important;
-    border: 1px solid #39ff14 !important;
-    font-family: 'Courier New', Courier, monospace !important;
+    background: #19472b;
+    color: #ffffff;
+    border-color: #8aff75;
+    box-shadow: 0 0 20px rgba(57, 255, 20, 0.4);
 }
 
 [data-testid="stFileUploader"] {
-    border: 1.5px dashed #39ff14 !important;
-    border-radius: 8px !important;
+    border: 1.5px dashed #39ff14;
+    border-radius: 14px;
     padding: 14px;
-    background: rgba(3, 12, 6, 0.9) !important;
+    background: rgba(9, 20, 14, 0.72);
 }
 
 [data-testid="stMetric"] {
-    background: #030b06 !important;
-    border: 1px solid #39ff14 !important;
-    border-radius: 6px !important;
-    padding: 10px 12px;
-    box-shadow: inset 0 0 10px rgba(57, 255, 20, 0.12);
-}
-
-[data-testid="stMetricValue"] {
-    color: #39ff14 !important;
-    text-shadow: 0 0 8px rgba(57, 255, 20, 0.4);
+    background: rgba(9, 20, 14, 0.88);
+    border: 1px solid rgba(57, 255, 20, 0.35);
+    border-radius: 12px;
+    padding: 12px 14px;
 }
 
 .signal-box-buy {
-    background: rgba(4, 22, 10, 0.96);
+    background-color: rgba(57, 255, 20, 0.14);
     border: 2px solid #39ff14;
     padding: 20px;
-    border-radius: 8px;
+    border-radius: 12px;
     text-align: center;
-    box-shadow: 0 0 25px rgba(57, 255, 20, 0.35);
+    box-shadow: 0 0 22px rgba(57, 255, 20, 0.25);
 }
 
 .signal-box-sell {
-    background: rgba(24, 5, 7, 0.96);
-    border: 2px solid #ff3b3b;
+    background-color: rgba(255, 77, 77, 0.14);
+    border: 2px solid #ff4d4d;
     padding: 20px;
-    border-radius: 8px;
+    border-radius: 12px;
     text-align: center;
-    box-shadow: 0 0 25px rgba(255, 59, 59, 0.35);
+    box-shadow: 0 0 22px rgba(255, 77, 77, 0.25);
 }
 
 .signal-box-wait {
-    background: rgba(24, 16, 4, 0.96);
+    background-color: rgba(255, 170, 0, 0.14);
     border: 2px solid #ffaa00;
     padding: 20px;
-    border-radius: 8px;
+    border-radius: 12px;
     text-align: center;
-    box-shadow: 0 0 25px rgba(255, 170, 0, 0.30);
+    box-shadow: 0 0 22px rgba(255, 170, 0, 0.22);
 }
 
 .chart-overlay-wrapper {
     position: relative;
     width: 100%;
-    border-radius: 8px;
+    border-radius: 12px;
     overflow: hidden;
     border: 2px solid #39ff14;
-    box-shadow: 0 0 24px rgba(57, 255, 20, 0.45);
+    box-shadow: 0 0 20px rgba(57, 255, 20, 0.38);
     margin: 8px 0 14px 0;
 }
 
@@ -373,9 +287,9 @@ input[type="password"] {
     position: absolute;
     inset: 0;
     background:
-        linear-gradient(rgba(57, 255, 20, 0.16) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(57, 255, 20, 0.16) 1px, transparent 1px);
-    background-size: 20px 20px;
+        linear-gradient(rgba(57, 255, 20, 0.12) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(57, 255, 20, 0.12) 1px, transparent 1px);
+    background-size: 26px 26px;
     pointer-events: none;
 }
 
@@ -383,16 +297,16 @@ input[type="password"] {
     position: absolute;
     left: 0;
     right: 0;
-    height: 22%;
-    background: linear-gradient(to bottom, rgba(57, 255, 20, 0.0), rgba(57, 255, 20, 0.50), rgba(57, 255, 20, 0.0));
+    height: 20%;
+    background: linear-gradient(to bottom, rgba(57, 255, 20, 0.0), rgba(57, 255, 20, 0.44), rgba(57, 255, 20, 0.0));
     border-top: 2px solid #39ff14;
-    border-bottom: 2px solid #9eff8c;
-    animation: scanBeamMove 1.1s linear infinite;
+    border-bottom: 2px solid #8aff75;
+    animation: scanBeamMove 1.15s linear infinite;
     pointer-events: none;
 }
 
 @keyframes scanBeamMove {
-    0% { top: -22%; }
+    0% { top: -20%; }
     100% { top: 100%; }
 }
 
@@ -400,16 +314,17 @@ input[type="password"] {
     position: absolute;
     top: 10px;
     left: 10px;
-    background: rgba(2, 6, 4, 0.94);
+    background: rgba(7, 11, 9, 0.90);
     color: #39ff14;
     border: 1px solid #39ff14;
     padding: 5px 10px;
-    border-radius: 4px;
+    border-radius: 8px;
     font-size: 12px;
     font-weight: bold;
     pointer-events: none;
 }
 </style>
+<div class="cyber-bg-grid"></div>
 """,
     unsafe_allow_html=True,
 )
@@ -417,28 +332,38 @@ input[type="password"] {
 logo_b64 = load_logo_base64()
 
 if not st.session_state.authenticated:
-    render_matrix_terminal_canvas(logo_b64, mode="AUTH")
+    logo_html = (
+        f'<div class="logo-orb"><img src="data:image/png;base64,{logo_b64}" alt="TSM Logo"/></div>'
+        if logo_b64
+        else '<div class="logo-orb" style="display:flex;align-items:center;justify-content:center;"><span style="color:#39ff14;font-size:28px;font-weight:bold;">TSM</span></div>'
+    )
+
+    st.markdown(
+        f'<div class="auth-hero-box"><div class="sweep-bar"></div><div class="status-tag"><span class="status-dot"></span><span>PRIVATE ACCESS // ENCRYPTED GATEWAY</span></div><div class="radar-stage"><div class="radar-ring-1"></div><div class="radar-ring-2"></div>{logo_html}</div><h1 style="margin:2px 0 6px 0;font-size:32px;">TSM TRADER 99</h1><p style="color:#9eff8c;margin:0 0 6px 0;font-size:13px;letter-spacing:1.5px;">&gt;_ CHART VISION SYSTEM</p><p style="color:#9ab8a3;margin:0;font-size:12px;">Enter your access key to unlock the analyzer workspace.</p></div>',
+        unsafe_allow_html=True,
+    )
 
     try:
         password = st.secrets["APP_PASSWORD"]
     except Exception:
         st.error(
-            "[ERR] APP_PASSWORD is not configured in Streamlit Secrets."
+            "APP_PASSWORD is not configured. "
+            "Set it in Streamlit Secrets."
         )
         st.stop()
 
     entered = st.text_input(
-        "root@tsm99:~# ENTER_DECRYPTION_KEY",
+        "Enter Access Password",
         type="password",
         placeholder="••••••••••••"
     )
 
-    if st.button("[ EXECUTE // UNLOCK SYSTEM ]", use_container_width=True):
+    if st.button("UNLOCK ANALYZER", use_container_width=True):
         if hmac.compare_digest(entered, password):
             st.session_state.authenticated = True
             st.rerun()
         else:
-            st.error("[ACCESS DENIED] Invalid passkey hash.")
+            st.error("Incorrect password")
 
     st.stop()
 
@@ -453,10 +378,32 @@ if "scan_start_time" not in st.session_state:
 
 SCAN_DURATION = 5.5
 
-render_matrix_terminal_canvas(logo_b64, mode="MAIN")
+banner_logo_html = (
+    f'<div class="radar-stage" style="width:136px;height:136px;margin:4px auto 10px auto;"><div class="radar-ring-1"></div><div class="radar-ring-2"></div><div class="logo-orb" style="width:104px;height:104px;"><img src="data:image/png;base64,{logo_b64}" alt="TSM Logo"/></div></div>'
+    if logo_b64
+    else ""
+)
+
+if not logo_b64:
+    try:
+        logo = Image.open("tsm_logo.png")
+        st.image(logo, width=140)
+    except Exception:
+        try:
+            logo = Image.open("logo.png")
+            st.image(logo, width=140)
+        except Exception:
+            st.warning("Logo file not found.")
 
 st.markdown(
-    '<div class="hack-line-header">[01] LIVE_CLOCK_SYNC :: QUOTEX_UTC &amp; DHAKA_LOCAL</div>',
+    f'<div class="top-brand-box"><div class="sweep-bar"></div><div class="status-tag"><span class="status-dot"></span><span>SYSTEM ONLINE // SIGNAL ENGINE READY</span></div>{banner_logo_html}<h1 style="margin:2px 0 4px 0;">TSM TRADER 99</h1><div style="color:#9eff8c;font-size:12px;letter-spacing:1.4px;">UNIVERSAL CHART IMAGE ANALYSIS WORKSPACE</div></div>',
+    unsafe_allow_html=True,
+)
+
+st.divider()
+
+st.markdown(
+    '<div class="section-bar">&gt;_ ACTIVE SCAN &amp; CLOCKS</div>',
     unsafe_allow_html=True,
 )
 
@@ -474,26 +421,28 @@ c2.metric("CANDLE TIMER", candle_timer_str)
 c3.metric("BANGLADESH", bd_now.strftime("%I:%M:%S %p"))
 
 st.caption(
-    "root@tsm99:~# NTP time sync locked with Quotex server & Asia/Dhaka."
+    "Synchronized with Quotex UTC server time and local Bangladesh time."
 )
 
+st.divider()
+
 st.markdown(
-    '<div class="hack-line-header">[02] TARGET_MARKET_NODE :: SELECT_ENVIRONMENT</div>',
+    '<div class="section-bar">&gt;_ SELECT MARKET MODE</div>',
     unsafe_allow_html=True,
 )
 
 col1, col2 = st.columns(2)
 
 with col1:
-    if st.button("[ NODE: OTC_MARKET ]", use_container_width=True):
+    if st.button("OTC MARKET", use_container_width=True):
         st.session_state.market_mode = "OTC"
 
 with col2:
-    if st.button("[ NODE: REAL_MARKET ]", use_container_width=True):
+    if st.button("REAL MARKET", use_container_width=True):
         st.session_state.market_mode = "REAL"
 
 st.success(
-    f"[ACTIVE NODE] Workspace Locked: {st.session_state.market_mode}"
+    f"Selected Workspace: {st.session_state.market_mode}"
 )
 
 
@@ -518,14 +467,16 @@ if st.session_state.market_mode == "REAL":
     news_ok, news_list = check_high_impact_news()
     if news_ok and news_list:
         st.warning(
-            "[NEWS INTERCEPT] High-Impact Alert: " + " | ".join(news_list)
+            "High-Impact News Alert (REAL Market): " + " | ".join(news_list)
         )
     else:
         st.info(
-            "[NEWS FEED] No live high-impact alert fetched or feed offline."
+            "REAL Market News Status: No live high-impact alert fetched or feed unavailable. Check economic calendar before trading."
         )
 else:
-    st.caption("root@tsm99:~# OTC synthetic feed active (economic calendar bypassed).")
+    st.caption("OTC Market selected: Official economic news calendar does not drive OTC quotes.")
+
+st.divider()
 
 
 def render_scanning_overlay_html(b64_img, status_text):
@@ -534,7 +485,7 @@ def render_scanning_overlay_html(b64_img, status_text):
         f'<img src="data:image/jpeg;base64,{b64_img}" alt="Scanning Chart" />'
         f'<div class="scan-grid-tint"></div>'
         f'<div class="scan-beam"></div>'
-        f'<div class="scan-badge-top">INJECTING VISION SCAN :: {status_text}</div>'
+        f'<div class="scan-badge-top">SCANNING CHART • {status_text}</div>'
         f'</div>'
     )
 
@@ -720,7 +671,7 @@ def compute_signal_result(image_array, market_mode):
         signal = "SELL (PUT)"
         confidence = round(min(max(55.0 + abs(diff) * 1.1, 56.0), 86.0), 1)
         box_class = "signal-box-sell"
-        signal_color = "#ff3b3b"
+        signal_color = "#ff4d4d"
     else:
         signal = "WAIT / MIXED MOMENTUM"
         confidence = round(max(50.0, 62.0 - abs(diff)), 1)
@@ -745,12 +696,12 @@ def compute_signal_result(image_array, market_mode):
 
 
 st.markdown(
-    '<div class="hack-line-header">[03] PAYLOAD_INJECTION :: UPLOAD_CHART_SCREENSHOT</div>',
+    '<div class="section-bar">&gt;_ UPLOAD CHART SCREENSHOT</div>',
     unsafe_allow_html=True,
 )
 
 uploaded = st.file_uploader(
-    "root@tsm99:~# select_target_image (PNG / JPG / WEBP)",
+    "Choose a chart screenshot",
     type=["png", "jpg", "jpeg", "webp"],
     help="Upload a readable chart screenshot."
 )
@@ -762,10 +713,8 @@ if uploaded is not None:
         image_array = np.array(image)
         upload_token = f"{uploaded.name}_{uploaded.size}_{st.session_state.market_mode}"
 
-        st.markdown(
-            '<div class="hack-line-header">[04] NEURAL_VISION_OUTPUT :: SIGNAL_DECRYPTION</div>',
-            unsafe_allow_html=True,
-        )
+        st.divider()
+        st.subheader(">_ TSM TRADER 99 AI SIGNAL ENGINE")
 
         if upload_token not in st.session_state.scan_cache:
             if (
@@ -780,22 +729,22 @@ if uploaded is not None:
             if elapsed < SCAN_DURATION:
                 pct = min(max(elapsed / SCAN_DURATION, 0.05), 0.99)
                 if elapsed < 1.1:
-                    badge_lbl, desc_msg = "1/5 EXTRACTING CANDLES", "root@tsm99:~# parsing RGB candle matrix..."
+                    badge_lbl, desc_msg = "1/5 CANDLES", "Scanning candle bodies & chart geometry..."
                 elif elapsed < 2.2:
-                    badge_lbl, desc_msg = "2/5 MAPPING TREND", "root@tsm99:~# computing slope trajectory..."
+                    badge_lbl, desc_msg = "2/5 TREND", "Detecting market trend direction..."
                 elif elapsed < 3.3:
-                    badge_lbl, desc_msg = "3/5 SPIKE FILTER", "root@tsm99:~# checking volatility anomalies..."
+                    badge_lbl, desc_msg = "3/5 VOLATILITY", "Checking volatility & price spikes..."
                 elif elapsed < 4.4:
-                    badge_lbl, desc_msg = "4/5 PATTERN MATCH", "root@tsm99:~# scanning engulfing & momentum bars..."
+                    badge_lbl, desc_msg = "4/5 PATTERNS", "Analyzing candlestick patterns & recent zone..."
                 else:
-                    badge_lbl, desc_msg = "5/5 DECRYPTING SIGNAL", "root@tsm99:~# compiling final execution call..."
+                    badge_lbl, desc_msg = "5/5 FINALIZING", "Calculating weighted AI signal..."
 
                 b64_img = image_to_base64_jpeg(image)
                 st.markdown(
                     render_scanning_overlay_html(b64_img, badge_lbl),
                     unsafe_allow_html=True,
                 )
-                st.caption(f"{desc_msg} [{min(elapsed, SCAN_DURATION):.1f}s / {SCAN_DURATION:.1f}s]")
+                st.caption(f">_ {desc_msg} ({min(elapsed, SCAN_DURATION):.1f}s / {SCAN_DURATION:.1f}s)")
                 st.progress(pct)
 
                 st_autorefresh(interval=500, key="scan_progress_ticker")
@@ -811,52 +760,49 @@ if uploaded is not None:
 
         st.image(
             image,
-            caption="[TARGET CAPTURED] Scanned Chart Buffer",
+            caption="Scanned Chart Screenshot",
             use_container_width=True
         )
 
         res = st.session_state.scan_cache[upload_token]
 
         st.markdown(
-            f'<div class="{res["box_class"]}"><div style="font-size:12px;letter-spacing:1.5px;margin-bottom:4px;">[DECRYPTED SIGNAL PAYLOAD]</div><h2 style="color:{res["signal_color"]};margin:0;">SIGNAL: {res["signal"]}</h2><p style="font-size:17px;margin:8px 0 4px 0;">WORKSPACE: <b>{res["market_mode"]}</b></p><p style="font-size:16px;margin:0;">CONFIDENCE: <b>{res["confidence"]}%</b></p></div>',
+            f'<div class="{res["box_class"]}"><div style="font-size:12px;letter-spacing:1.4px;opacity:0.9;margin-bottom:4px;">&gt;_ SIGNAL OUTPUT</div><h2 style="color:{res["signal_color"]};margin:0;">SIGNAL: {res["signal"]}</h2><p style="font-size:18px;margin:8px 0 4px 0;">Workspace: <b>{res["market_mode"]}</b></p><p style="font-size:16px;margin:0;">AI Confidence Score: <b>{res["confidence"]}%</b></p></div>',
             unsafe_allow_html=True,
         )
 
         st.markdown("<br>", unsafe_allow_html=True)
         col_m1, col_m2 = st.columns(2)
-        col_m1.metric("BULLISH WEIGHT", f"{round(res['bullish_score'], 1)}%")
-        col_m2.metric("BEARISH WEIGHT", f"{round(res['bearish_score'], 1)}%")
+        col_m1.metric("Bullish Weight", f"{round(res['bullish_score'], 1)}%")
+        col_m2.metric("Bearish Weight", f"{round(res['bearish_score'], 1)}%")
 
-        st.markdown(
-            '<div class="hack-line-header">[05] DIAGNOSTIC_DUMP :: STRUCTURE &amp; PATTERNS</div>',
-            unsafe_allow_html=True,
-        )
+        st.markdown("#### >_ Market Structure & Pattern Diagnostics")
         d1, d2, d3 = st.columns(3)
-        d1.metric("TREND VECTOR", res["trend"])
-        d2.metric("VOLATILITY", res["volatility"])
-        d3.metric("CANDLES PARSED", str(res["bar_count"]))
+        d1.metric("Detected Trend", res["trend"])
+        d2.metric("Volatility State", res["volatility"])
+        d3.metric("Candle Bodies Found", str(res["bar_count"]))
 
-        st.info(f"[PATTERNS DETECTED] {res['pattern_text']}")
+        st.info(f"**Detected Patterns:** {res['pattern_text']}")
 
         st.caption(
-            f"RECENT_ZONE_BUFFER >> Bullish: {round(res['rec_bull'], 1)}% | Bearish: {round(res['rec_bear'], 1)}%"
+            f"Recent Zone — Bullish: {round(res['rec_bull'], 1)}% | Bearish: {round(res['rec_bear'], 1)}%"
         )
 
     except Exception as error:
         st.session_state.active_scan_token = None
         st.session_state.scan_start_time = None
-        st.error(f"[CRITICAL ERR] Image processing failed: {error}")
+        st.error(f"Image processing failed: {error}")
 
 else:
     st.session_state.active_scan_token = None
     st.session_state.scan_start_time = None
     st_autorefresh(interval=1000, key="clock_refresh")
     st.info(
-        "root@tsm99:~# Waiting for chart screenshot upload..."
+        "Upload a chart screenshot to begin image processing and signal generation."
     )
 
 st.divider()
 
 st.caption(
-    "root@tsm99:~# TSM TRADER 99 // STEALTH QUANT TERMINAL v2.0"
-        )
+    "TSM TRADER 99 // Private Chart Analysis Workspace"
+)
