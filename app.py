@@ -12,11 +12,12 @@ import io
 import base64
 
 st.set_page_config(
-    page_title="TSM TRADER 99 // CYBER ANALYZER",
+    page_title="TSM TRADER 99 // ROOT TERMINAL",
     page_icon="📈",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
+
 
 # ---------- HELPER FOR LOGO & IMAGES ----------
 def load_logo_base64():
@@ -43,201 +44,267 @@ def image_to_base64_jpeg(pil_img, quality=75):
 if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
 
-# ---------- CYBER / HACKING THEME CSS ----------
+# ---------- REAL HACKING / CYBER TERMINAL THEME CSS ----------
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
 
 .stApp {
     background:
-        radial-gradient(circle at 50% 0%, rgba(57, 255, 20, 0.10), transparent 55%),
-        linear-gradient(180deg, #050907 0%, #070d0a 55%, #040706 100%);
-    color: #e6ffea;
+        radial-gradient(circle at 50% 0%, rgba(57, 255, 20, 0.13), transparent 55%),
+        linear-gradient(180deg, #030705 0%, #060c09 50%, #020504 100%);
+    color: #dcffe2;
     font-family: 'Share Tech Mono', monospace, sans-serif;
 }
 
-.cyber-grid-bg {
+.hack-matrix-bg {
     position: fixed;
     inset: 0;
     background-image:
-        linear-gradient(rgba(57, 255, 20, 0.04) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(57, 255, 20, 0.04) 1px, transparent 1px);
-    background-size: 32px 32px;
+        linear-gradient(rgba(57, 255, 20, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(57, 255, 20, 0.05) 1px, transparent 1px);
+    background-size: 24px 24px;
+    animation: bgShift 14s linear infinite;
     pointer-events: none;
     z-index: 0;
 }
 
+@keyframes bgShift {
+    0% { background-position: 0 0, 0 0; }
+    100% { background-position: 0 96px, 96px 0; }
+}
+
 h1, h2, h3 {
     color: #39ff14 !important;
-    text-shadow: 0 0 12px rgba(57, 255, 20, 0.28);
-    letter-spacing: 1px;
+    text-shadow: 0 0 14px rgba(57, 255, 20, 0.35);
+    letter-spacing: 1.2px;
 }
 
-@keyframes cyberPulse {
-    0% { box-shadow: 0 0 12px rgba(57, 255, 20, 0.22), inset 0 0 10px rgba(57, 255, 20, 0.08); }
-    50% { box-shadow: 0 0 26px rgba(57, 255, 20, 0.45), inset 0 0 16px rgba(57, 255, 20, 0.15); }
-    100% { box-shadow: 0 0 12px rgba(57, 255, 20, 0.22), inset 0 0 10px rgba(57, 255, 20, 0.08); }
+@keyframes terminalGlow {
+    0% { box-shadow: 0 0 14px rgba(57, 255, 20, 0.25), inset 0 0 12px rgba(57, 255, 20, 0.08); }
+    50% { box-shadow: 0 0 28px rgba(57, 255, 20, 0.50), inset 0 0 18px rgba(57, 255, 20, 0.16); }
+    100% { box-shadow: 0 0 14px rgba(57, 255, 20, 0.25), inset 0 0 12px rgba(57, 255, 20, 0.08); }
 }
 
-@keyframes scanlineSweep {
-    0% { transform: translateY(-100%); }
-    100% { transform: translateY(350%); }
+@keyframes laserSweep {
+    0% { top: -24px; opacity: 0; }
+    15% { opacity: 0.9; }
+    85% { opacity: 0.9; }
+    100% { top: 105%; opacity: 0; }
 }
 
-@keyframes blinkCursor {
+@keyframes radarSpin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+@keyframes glitchFlicker {
+    0%, 92%, 100% { transform: translate(0, 0); opacity: 1; }
+    93% { transform: translate(-2px, 0); opacity: 0.85; }
+    95% { transform: translate(2px, 0); opacity: 0.95; }
+    97% { transform: translate(-1px, 0); opacity: 0.88; }
+}
+
+@keyframes cursorBlink {
     0%, 49% { opacity: 1; }
-    50%, 100% { opacity: 0.15; }
+    50%, 100% { opacity: 0.1; }
 }
 
-.cyber-access-card {
-    max-width: 520px;
-    margin: 18px auto 14px auto;
-    padding: 26px 22px;
+@keyframes barSlide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(350%); }
+}
+
+.hack-card {
+    max-width: 540px;
+    margin: 14px auto 12px auto;
+    padding: 24px 20px;
     border-radius: 16px;
-    background: rgba(8, 17, 12, 0.90);
+    background: rgba(5, 13, 9, 0.92);
     border: 1.5px solid #39ff14;
     position: relative;
     overflow: hidden;
-    animation: cyberPulse 2.6s infinite ease-in-out;
+    animation: terminalGlow 2.4s infinite ease-in-out;
 }
 
-.cyber-scanline {
+.hack-banner {
+    background: linear-gradient(90deg, rgba(12, 34, 21, 0.78), rgba(5, 12, 8, 0.95), rgba(12, 34, 21, 0.78));
+    border: 1.5px solid rgba(57, 255, 20, 0.65);
+    border-radius: 14px;
+    padding: 16px 18px;
+    margin-bottom: 12px;
+    position: relative;
+    overflow: hidden;
+    animation: terminalGlow 2.8s infinite ease-in-out;
+}
+
+.hack-laser {
     position: absolute;
     left: 0;
     right: 0;
-    height: 36px;
+    height: 18px;
     background: linear-gradient(
         to bottom,
         rgba(57, 255, 20, 0),
-        rgba(57, 255, 20, 0.14),
+        rgba(57, 255, 20, 0.28),
         rgba(57, 255, 20, 0)
     );
-    animation: scanlineSweep 3.2s linear infinite;
+    border-top: 1px solid rgba(138, 255, 117, 0.55);
+    animation: laserSweep 2.6s linear infinite;
     pointer-events: none;
 }
 
-.cyber-logo-frame {
-    width: 148px;
-    height: 148px;
-    margin: 0 auto 14px auto;
-    border-radius: 50%;
-    padding: 6px;
-    border: 2px solid #39ff14;
-    box-shadow: 0 0 22px rgba(57, 255, 20, 0.5);
-    background: #040806;
+.hack-radar-wrap {
+    position: relative;
+    width: 156px;
+    height: 156px;
+    margin: 10px auto 14px auto;
     display: flex;
     align-items: center;
     justify-content: center;
-    overflow: hidden;
 }
 
-.cyber-logo-frame img {
+.hack-radar-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px dashed #39ff14;
+    box-shadow: 0 0 18px rgba(57, 255, 20, 0.35);
+    animation: radarSpin 7s linear infinite;
+}
+
+.hack-logo-circle {
+    position: relative;
+    z-index: 2;
+    width: 128px;
+    height: 128px;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 2px solid #8aff75;
+    background: #040806;
+    box-shadow: 0 0 20px rgba(57, 255, 20, 0.45);
+}
+
+.hack-logo-circle img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    border-radius: 50%;
 }
 
-.cyber-header-banner {
-    background: linear-gradient(90deg, rgba(16, 39, 25, 0.72), rgba(7, 15, 11, 0.92), rgba(16, 39, 25, 0.72));
-    border: 1px solid rgba(57, 255, 20, 0.55);
-    border-radius: 14px;
-    padding: 16px 18px;
-    margin-bottom: 14px;
-    position: relative;
-    overflow: hidden;
-    animation: cyberPulse 3.2s infinite ease-in-out;
-}
-
-.cyber-status-pill {
+.hack-badge {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     padding: 5px 12px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: 11px;
     color: #39ff14;
-    background: rgba(57, 255, 20, 0.10);
-    border: 1px solid rgba(57, 255, 20, 0.5);
+    background: rgba(57, 255, 20, 0.11);
+    border: 1px solid rgba(57, 255, 20, 0.55);
     margin-bottom: 8px;
 }
 
-.cyber-dot {
+.hack-dot {
     width: 8px;
     height: 8px;
     border-radius: 50%;
     background: #39ff14;
     box-shadow: 0 0 8px #39ff14;
-    animation: blinkCursor 1.1s infinite;
+    animation: cursorBlink 1s infinite;
 }
 
-.cyber-panel {
-    background: rgba(9, 18, 13, 0.84);
-    border: 1px solid rgba(57, 255, 20, 0.35);
-    border-radius: 14px;
-    padding: 16px;
-    margin: 10px 0 14px 0;
+.hack-stream-track {
+    width: 100%;
+    height: 5px;
+    background: rgba(57, 255, 20, 0.12);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 12px;
+}
+
+.hack-stream-bar {
+    width: 34%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, #39ff14, #b8ffaa, transparent);
+    animation: barSlide 1.8s linear infinite;
+}
+
+.hack-glitch-title {
+    animation: glitchFlicker 4.5s infinite;
+}
+
+.hack-sec-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-left: 3px solid #39ff14;
+    padding: 6px 12px;
+    margin: 10px 0 12px 0;
+    background: linear-gradient(90deg, rgba(57, 255, 20, 0.11), transparent);
+    border-radius: 0 8px 8px 0;
 }
 
 div.stButton > button {
-    background: linear-gradient(180deg, #12301e 0%, #0b1d12 100%);
+    background: linear-gradient(180deg, #11301d 0%, #08170e 100%);
     color: #39ff14;
     border: 1.5px solid #39ff14;
     border-radius: 12px;
     min-height: 48px;
     font-weight: bold;
-    letter-spacing: 0.8px;
-    box-shadow: 0 0 12px rgba(57, 255, 20, 0.18);
+    letter-spacing: 0.9px;
+    box-shadow: 0 0 14px rgba(57, 255, 20, 0.22);
     transition: all 0.2s ease;
 }
 
 div.stButton > button:hover {
-    background: #19472b;
+    background: #18472a;
     color: #ffffff;
     border-color: #8aff75;
-    box-shadow: 0 0 20px rgba(57, 255, 20, 0.42);
+    box-shadow: 0 0 22px rgba(57, 255, 20, 0.48);
 }
 
 [data-testid="stFileUploader"] {
     border: 1.5px dashed #39ff14;
     border-radius: 14px;
     padding: 16px;
-    background: rgba(10, 22, 15, 0.65);
+    background: rgba(7, 18, 12, 0.78);
+    box-shadow: inset 0 0 14px rgba(57, 255, 20, 0.07);
 }
 
 [data-testid="stMetric"] {
-    background: rgba(9, 20, 14, 0.88);
-    border: 1px solid rgba(57, 255, 20, 0.35);
+    background: rgba(7, 17, 12, 0.92);
+    border: 1px solid rgba(57, 255, 20, 0.42);
     border-radius: 12px;
     padding: 12px 14px;
-    box-shadow: inset 0 0 12px rgba(57, 255, 20, 0.06);
+    box-shadow: 0 0 12px rgba(57, 255, 20, 0.10), inset 0 0 10px rgba(57, 255, 20, 0.06);
 }
 
 .signal-box-buy {
-    background: linear-gradient(135deg, rgba(57, 255, 20, 0.16), rgba(10, 28, 15, 0.92));
+    background: linear-gradient(135deg, rgba(57, 255, 20, 0.18), rgba(8, 26, 14, 0.95));
     border: 2px solid #39ff14;
     padding: 22px;
     border-radius: 14px;
     text-align: center;
-    box-shadow: 0 0 24px rgba(57, 255, 20, 0.28);
+    box-shadow: 0 0 26px rgba(57, 255, 20, 0.32);
+    animation: terminalGlow 2.2s infinite ease-in-out;
 }
 
 .signal-box-sell {
-    background: linear-gradient(135deg, rgba(255, 77, 77, 0.18), rgba(28, 10, 12, 0.92));
+    background: linear-gradient(135deg, rgba(255, 77, 77, 0.20), rgba(28, 9, 11, 0.95));
     border: 2px solid #ff4d4d;
     padding: 22px;
     border-radius: 14px;
     text-align: center;
-    box-shadow: 0 0 24px rgba(255, 77, 77, 0.28);
+    box-shadow: 0 0 26px rgba(255, 77, 77, 0.32);
 }
 
 .signal-box-wait {
-    background: linear-gradient(135deg, rgba(255, 170, 0, 0.16), rgba(28, 20, 8, 0.92));
+    background: linear-gradient(135deg, rgba(255, 170, 0, 0.18), rgba(28, 19, 7, 0.95));
     border: 2px solid #ffaa00;
     padding: 22px;
     border-radius: 14px;
     text-align: center;
-    box-shadow: 0 0 24px rgba(255, 170, 0, 0.25);
+    box-shadow: 0 0 26px rgba(255, 170, 0, 0.28);
 }
 
 .chart-overlay-wrapper {
@@ -246,7 +313,7 @@ div.stButton > button:hover {
     border-radius: 12px;
     overflow: hidden;
     border: 2px solid #39ff14;
-    box-shadow: 0 0 20px rgba(57, 255, 20, 0.38);
+    box-shadow: 0 0 22px rgba(57, 255, 20, 0.42);
     margin: 8px 0 14px 0;
 }
 
@@ -260,9 +327,9 @@ div.stButton > button:hover {
     position: absolute;
     inset: 0;
     background:
-        linear-gradient(rgba(57, 255, 20, 0.12) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(57, 255, 20, 0.12) 1px, transparent 1px);
-    background-size: 28px 28px;
+        linear-gradient(rgba(57, 255, 20, 0.14) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(57, 255, 20, 0.14) 1px, transparent 1px);
+    background-size: 24px 24px;
     pointer-events: none;
 }
 
@@ -270,21 +337,21 @@ div.stButton > button:hover {
     position: absolute;
     left: 0;
     right: 0;
-    height: 20%;
+    height: 22%;
     background: linear-gradient(
         to bottom,
         rgba(57, 255, 20, 0.0),
-        rgba(57, 255, 20, 0.44),
+        rgba(57, 255, 20, 0.48),
         rgba(57, 255, 20, 0.0)
     );
     border-top: 2px solid #39ff14;
-    border-bottom: 2px solid #8aff75;
-    animation: scanBeamMove 1.2s linear infinite;
+    border-bottom: 2px solid #9eff8c;
+    animation: scanBeamMove 1.15s linear infinite;
     pointer-events: none;
 }
 
 @keyframes scanBeamMove {
-    0% { top: -20%; }
+    0% { top: -22%; }
     100% { top: 100%; }
 }
 
@@ -292,45 +359,50 @@ div.stButton > button:hover {
     position: absolute;
     top: 10px;
     left: 10px;
-    background: rgba(7, 11, 9, 0.88);
+    background: rgba(5, 10, 7, 0.90);
     color: #39ff14;
     border: 1px solid #39ff14;
     padding: 5px 10px;
     border-radius: 8px;
     font-size: 12px;
     font-weight: bold;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.6px;
+    box-shadow: 0 0 12px rgba(57, 255, 20, 0.35);
     pointer-events: none;
 }
 </style>
-<div class="cyber-grid-bg"></div>
+<div class="hack-matrix-bg"></div>
 """, unsafe_allow_html=True)
 
 logo_b64 = load_logo_base64()
 
 if not st.session_state.authenticated:
     logo_html = (
-        f'<div class="cyber-logo-frame"><img src="data:image/png;base64,{logo_b64}" alt="TSM Logo"/></div>'
+        f'<div class="hack-logo-circle"><img src="data:image/png;base64,{logo_b64}" alt="TSM Logo"/></div>'
         if logo_b64
-        else '<div class="cyber-logo-frame"><span style="color:#39ff14;font-size:28px;font-weight:bold;">TSM</span></div>'
+        else '<div class="hack-logo-circle" style="display:flex;align-items:center;justify-content:center;"><span style="color:#39ff14;font-size:28px;font-weight:bold;">TSM</span></div>'
     )
 
     st.markdown(f"""
-        <div class="cyber-access-card">
-            <div class="cyber-scanline"></div>
+        <div class="hack-card">
+            <div class="hack-laser"></div>
             <div style="text-align:center;">
-                <div class="cyber-status-pill">
-                    <span class="cyber-dot"></span>
-                    <span>ENCRYPTED TERMINAL // AUTH REQUIRED</span>
+                <div class="hack-badge">
+                    <span class="hack-dot"></span>
+                    <span>ROOT ACCESS GATEWAY // RSA-4096 LOCK</span>
                 </div>
-                {logo_html}
-                <h1 style="margin: 4px 0 6px 0; font-size: 32px;">TSM TRADER 99</h1>
-                <p style="color: #8aff75; margin: 0 0 10px 0; font-size: 13px; letter-spacing: 2px;">
-                    &gt;_ PRIVATE NEURAL CHART GATEWAY
+                <div class="hack-radar-wrap">
+                    <div class="hack-radar-ring"></div>
+                    {logo_html}
+                </div>
+                <h1 class="hack-glitch-title" style="margin: 2px 0 6px 0; font-size: 32px;">TSM TRADER 99</h1>
+                <p style="color: #8aff75; margin: 0 0 8px 0; font-size: 13px; letter-spacing: 2px;">
+                    &gt;_ INJECTING SESSION // AWAITING PASSKEY<span style="animation:cursorBlink 0.9s infinite;">_</span>
                 </p>
-                <p style="color: #9ab8a3; margin: 0; font-size: 12px;">
-                    Initialize session key to access live signal diagnostics.
+                <p style="color: #98b8a2; margin: 0; font-size: 12px;">
+                    root@tsm99:~# authenticate to decrypt chart vision engine
                 </p>
+                <div class="hack-stream-track"><div class="hack-stream-bar"></div></div>
             </div>
         </div>
     """, unsafe_allow_html=True)
@@ -347,7 +419,7 @@ if not st.session_state.authenticated:
     entered = st.text_input(
         "Enter Access Password",
         type="password",
-        placeholder="••••••••••••"
+        placeholder="root@tsm99:~# enter_passkey"
     )
 
     if st.button("UNLOCK ANALYZER", use_container_width=True):
@@ -355,7 +427,7 @@ if not st.session_state.authenticated:
             st.session_state.authenticated = True
             st.rerun()
         else:
-            st.error("ACCESS DENIED // Incorrect password")
+            st.error("ACCESS DENIED // Invalid passkey signature")
 
     st.stop()
 
@@ -371,9 +443,16 @@ if "scan_start_time" not in st.session_state:
 
 SCAN_DURATION = 5.5  # Strictly within 5-6 seconds
 
-# ---------- CYBER HEADER & LOGO ----------
+# ---------- HACKING HEADER & LOGO ----------
 header_logo_html = (
-    f'<div class="cyber-logo-frame" style="width:110px;height:110px;margin:0 auto 10px auto;"><img src="data:image/png;base64,{logo_b64}" alt="TSM Logo"/></div>'
+    f"""
+    <div class="hack-radar-wrap" style="width:128px;height:128px;margin:6px auto 10px auto;">
+        <div class="hack-radar-ring"></div>
+        <div class="hack-logo-circle" style="width:104px;height:104px;">
+            <img src="data:image/png;base64,{logo_b64}" alt="TSM Logo"/>
+        </div>
+    </div>
+    """
     if logo_b64
     else ""
 )
@@ -390,18 +469,19 @@ if not logo_b64:
             st.warning("Logo file not found.")
 
 st.markdown(f"""
-    <div class="cyber-header-banner">
-        <div class="cyber-scanline"></div>
+    <div class="hack-banner">
+        <div class="hack-laser"></div>
         <div style="text-align:center;">
-            <div class="cyber-status-pill">
-                <span class="cyber-dot"></span>
-                <span>SYSTEM ONLINE // QUANT VISION ENGINE ACTIVE</span>
+            <div class="hack-badge">
+                <span class="hack-dot"></span>
+                <span>SHELL ACTIVE // QUANT VISION DAEMON RUNNING</span>
             </div>
             {header_logo_html}
-            <h1 style="margin: 2px 0 4px 0;">TSM TRADER 99</h1>
+            <h1 class="hack-glitch-title" style="margin: 2px 0 4px 0;">TSM TRADER 99</h1>
             <div style="color: #8aff75; font-size: 12px; letter-spacing: 1.5px;">
-                UNIVERSAL CHART IMAGE ANALYSIS WORKSPACE
+                &gt;_ UNIVERSAL CHART IMAGE ANALYSIS WORKSPACE
             </div>
+            <div class="hack-stream-track"><div class="hack-stream-bar"></div></div>
         </div>
     </div>
 """, unsafe_allow_html=True)
@@ -409,10 +489,12 @@ st.markdown(f"""
 st.divider()
 
 # ---------- ACTIVE SCAN & CLOCKS ----------
-st.markdown(
-    "<h3 style='text-align:center; color:#39ff14; margin-bottom: 10px;'>&gt;_ ACTIVE SCAN TELEMETRY</h3>",
-    unsafe_allow_html=True
-)
+st.markdown("""
+    <div class="hack-sec-header">
+        <span style="color:#39ff14;font-weight:bold;letter-spacing:1px;">&gt;_ LIVE TELEMETRY &amp; CANDLE SYNC</span>
+        <span style="color:#8aff75;font-size:11px;">[1.0s TICK]</span>
+    </div>
+""", unsafe_allow_html=True)
 
 utc_now = datetime.now(timezone.utc)
 bd_now = utc_now.astimezone(ZoneInfo("Asia/Dhaka"))
@@ -434,8 +516,12 @@ st.caption(
 st.divider()
 
 # ---------- MARKET MODE ----------
-st.markdown('<div class="cyber-panel">', unsafe_allow_html=True)
-st.subheader("&gt;_ SELECT MARKET MODE")
+st.markdown("""
+    <div class="hack-sec-header">
+        <span style="color:#39ff14;font-weight:bold;letter-spacing:1px;">&gt;_ MARKET ENVIRONMENT SELECTOR</span>
+        <span style="color:#8aff75;font-size:11px;">[OTC / REAL]</span>
+    </div>
+""", unsafe_allow_html=True)
 
 col1, col2 = st.columns(2)
 
@@ -481,7 +567,6 @@ if st.session_state.market_mode == "REAL":
         )
 else:
     st.caption("OTC Market selected: Official economic news calendar does not drive OTC quotes.")
-st.markdown('</div>', unsafe_allow_html=True)
 
 st.divider()
 
@@ -703,8 +788,12 @@ def compute_signal_result(image_array, market_mode):
 
 
 # ---------- SCREENSHOT UPLOAD & AI SIGNAL ENGINE ----------
-st.markdown('<div class="cyber-panel">', unsafe_allow_html=True)
-st.subheader("&gt;_ UPLOAD CHART SCREENSHOT")
+st.markdown("""
+    <div class="hack-sec-header">
+        <span style="color:#39ff14;font-weight:bold;letter-spacing:1px;">&gt;_ CHART PAYLOAD &amp; AI VISION ENGINE</span>
+        <span style="color:#8aff75;font-size:11px;">[5.5s SCAN]</span>
+    </div>
+""", unsafe_allow_html=True)
 
 uploaded = st.file_uploader(
     "Choose a chart screenshot",
@@ -720,7 +809,7 @@ if uploaded is not None:
         upload_token = f"{uploaded.name}_{uploaded.size}_{st.session_state.market_mode}"
 
         st.divider()
-        st.subheader("&gt;_ TSM TRADER 99 AI SIGNAL ENGINE")
+        st.subheader(">&gt;_ TSM TRADER 99 AI SIGNAL ENGINE")
 
         if upload_token not in st.session_state.scan_cache:
             if (
@@ -750,7 +839,7 @@ if uploaded is not None:
                     render_scanning_overlay_html(b64_img, badge_lbl),
                     unsafe_allow_html=True,
                 )
-                st.caption(f"{desc_msg} ({min(elapsed, SCAN_DURATION):.1f}s / {SCAN_DURATION:.1f}s)")
+                st.caption(f"&gt;_ {desc_msg} ({min(elapsed, SCAN_DURATION):.1f}s / {SCAN_DURATION:.1f}s)")
                 st.progress(pct)
 
                 st_autorefresh(interval=500, key="scan_progress_ticker")
@@ -774,8 +863,8 @@ if uploaded is not None:
 
         st.markdown(f"""
             <div class="{res['box_class']}">
-                <div style="font-size:12px; letter-spacing:1.5px; opacity:0.85; margin-bottom:4px;">
-                    &gt;_ SIGNAL OUTPUT GENERATED
+                <div style="font-size:12px; letter-spacing:1.5px; opacity:0.9; margin-bottom:4px;">
+                    &gt;_ SIGNAL OUTPUT DECRYPTED
                 </div>
                 <h2 style="color: {res['signal_color']}; margin: 0;">SIGNAL: {res['signal']}</h2>
                 <p style="font-size: 18px; margin: 8px 0 4px 0;">Workspace: <b>{res['market_mode']}</b></p>
@@ -813,11 +902,9 @@ else:
         "Upload a chart screenshot to begin image processing and signal generation."
     )
 
-st.markdown('</div>', unsafe_allow_html=True)
-
 st.divider()
 
 # ---------- FOOTER ----------
 st.caption(
     "TSM TRADER 99 // Private Cyber Chart Analysis Workspace"
-                )
+)
