@@ -61,12 +61,12 @@ if "market_mode" not in st.session_state:
     st.session_state.market_mode = "OTC"
 if "scan_cache" not in st.session_state:
     st.session_state.scan_cache = {}
-if "is_scanning" not in st.session_state:
-    st.session_state.is_scanning = False
+if "active_scan_token" not in st.session_state:
+    st.session_state.active_scan_token = None
+if "scan_start_time" not in st.session_state:
+    st.session_state.scan_start_time = None
 
-# Pause clock autorefresh while actively scanning so it never stalls or loops
-if not st.session_state.is_scanning:
-    st_autorefresh(interval=1000, key="clock_refresh")
+SCAN_DURATION = 5.5  # Strictly within 5-6 seconds
 
 # ---------- CUSTOM STYLE ----------
 st.markdown("""
@@ -135,8 +135,8 @@ div.stButton > button:hover {
     position: absolute;
     inset: 0;
     background:
-        linear-gradient(rgba(57, 255, 20, 0.10) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(57, 255, 20, 0.10) 1px, transparent 1px);
+        linear-gradient(rgba(57, 255, 20, 0.12) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(57, 255, 20, 0.12) 1px, transparent 1px);
     background-size: 28px 28px;
     pointer-events: none;
 }
@@ -144,27 +144,27 @@ div.stButton > button:hover {
     position: absolute;
     left: 0;
     right: 0;
-    height: 18%;
+    height: 20%;
     background: linear-gradient(
         to bottom,
         rgba(57, 255, 20, 0.0),
-        rgba(57, 255, 20, 0.38),
+        rgba(57, 255, 20, 0.42),
         rgba(57, 255, 20, 0.0)
     );
     border-top: 2px solid #39ff14;
     border-bottom: 2px solid #8aff75;
-    animation: scanBeamMove 1.4s linear infinite;
+    animation: scanBeamMove 1.2s linear infinite;
     pointer-events: none;
 }
 @keyframes scanBeamMove {
-    0% { top: -18%; }
+    0% { top: -20%; }
     100% { top: 100%; }
 }
 .scan-badge-top {
     position: absolute;
     top: 10px;
     left: 10px;
-    background: rgba(7, 11, 9, 0.85);
+    background: rgba(7, 11, 9, 0.88);
     color: #39ff14;
     border: 1px solid #39ff14;
     padding: 5px 10px;
@@ -272,10 +272,10 @@ else:
 st.divider()
 
 
-def image_to_base64_jpeg(pil_img, quality=80):
+def image_to_base64_jpeg(pil_img, quality=75):
     buf = io.BytesIO()
     rgb_img = pil_img.convert("RGB")
-    rgb_img.thumbnail((900, 1400))
+    rgb_img.thumbnail((800, 1200))
     rgb_img.save(buf, format="JPEG", quality=quality)
     return base64.b64encode(buf.getvalue()).decode("utf-8")
 
@@ -515,40 +515,52 @@ if uploaded is not None:
         st.divider()
         st.subheader("TSM TRADER 99 AI SIGNAL ENGINE")
 
+        # Start non-blocking scan timer for new upload/mode
         if upload_token not in st.session_state.scan_cache:
-            st.session_state.is_scanning = True
-            b64_img = image_to_base64_jpeg(image)
-            overlay_slot = st.empty()
-            status_slot = st.empty()
-            progress_bar = st.progress(0)
+            if (
+                st.session_state.active_scan_token != upload_token
+                or st.session_state.scan_start_time is None
+            ):
+                st.session_state.active_scan_token = upload_token
+                st.session_state.scan_start_time = time.monotonic()
 
-            # Total = 5.5s (strictly within 5-6s, never exceeds 6s)
-            stages = [
-                (0.20, 1.1, "1/5 CANDLES", "Scanning candle bodies & chart geometry..."),
-                (0.42, 1.1, "2/5 TREND", "Detecting market trend direction..."),
-                (0.65, 1.1, "3/5 VOLATILITY", "Checking volatility & price spikes..."),
-                (0.85, 1.1, "4/5 PATTERNS", "Analyzing candlestick patterns & recent zone..."),
-                (1.00, 1.1, "5/5 FINALIZING", "Calculating weighted AI signal..."),
-            ]
+            elapsed = time.monotonic() - st.session_state.scan_start_time
 
-            for pct, step_delay, badge_lbl, desc_msg in stages:
-                overlay_slot.markdown(
+            if elapsed < SCAN_DURATION:
+                pct = min(max(elapsed / SCAN_DURATION, 0.05), 0.99)
+                if elapsed < 1.1:
+                    badge_lbl, desc_msg = "1/5 CANDLES", "Scanning candle bodies & chart geometry..."
+                elif elapsed < 2.2:
+                    badge_lbl, desc_msg = "2/5 TREND", "Detecting market trend direction..."
+                elif elapsed < 3.3:
+                    badge_lbl, desc_msg = "3/5 VOLATILITY", "Checking volatility & price spikes..."
+                elif elapsed < 4.4:
+                    badge_lbl, desc_msg = "4/5 PATTERNS", "Analyzing candlestick patterns & recent zone..."
+                else:
+                    badge_lbl, desc_msg = "5/5 FINALIZING", "Calculating weighted AI signal..."
+
+                b64_img = image_to_base64_jpeg(image)
+                st.markdown(
                     render_scanning_overlay_html(b64_img, badge_lbl),
                     unsafe_allow_html=True,
                 )
-                status_slot.caption(desc_msg)
-                progress_bar.progress(pct)
-                time.sleep(step_delay)
+                st.caption(f"{desc_msg} ({min(elapsed, SCAN_DURATION):.1f}s / {SCAN_DURATION:.1f}s)")
+                st.progress(pct)
 
-            result = compute_signal_result(image_array, st.session_state.market_mode)
-            st.session_state.scan_cache[upload_token] = result
-            st.session_state.is_scanning = False
+                # Non-blocking refresh ticker during scan
+                st_autorefresh(interval=500, key="scan_progress_ticker")
+                st.stop()
 
-            overlay_slot.empty()
-            status_slot.empty()
-            progress_bar.empty()
+            else:
+                # 5.5s elapsed -> compute once, cache, and show result immediately
+                result = compute_signal_result(image_array, st.session_state.market_mode)
+                st.session_state.scan_cache[upload_token] = result
+                st.session_state.active_scan_token = None
+                st.session_state.scan_start_time = None
 
-        # Show scanned chart image cleanly after scan finishes
+        # Normal 1s clock refresh when not scanning
+        st_autorefresh(interval=1000, key="clock_refresh")
+
         st.image(
             image,
             caption="Scanned Chart Screenshot",
@@ -582,11 +594,14 @@ if uploaded is not None:
         )
 
     except Exception as error:
-        st.session_state.is_scanning = False
+        st.session_state.active_scan_token = None
+        st.session_state.scan_start_time = None
         st.error(f"Image processing failed: {error}")
 
 else:
-    st.session_state.is_scanning = False
+    st.session_state.active_scan_token = None
+    st.session_state.scan_start_time = None
+    st_autorefresh(interval=1000, key="clock_refresh")
     st.info(
         "Upload a chart screenshot to begin image processing and signal generation."
     )
@@ -596,4 +611,4 @@ st.divider()
 # ---------- FOOTER ----------
 st.caption(
     "TSM TRADER 99 | Private Chart Analysis Workspace"
-        )
+)
