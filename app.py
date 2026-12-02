@@ -54,7 +54,7 @@ if not st.session_state.authenticated:
     st.stop()
 
 # ---------- AUTO REFRESH ----------
-st_autorefresh(interval=1000, key="clock_refresh")
+st_autorefresh(interval=2000, key="clock_refresh")
 
 # ---------- CUSTOM STYLE ----------
 st.markdown("""
@@ -461,4 +461,4 @@ st.divider()
 # ---------- FOOTER ----------
 st.caption(
     "TSM TRADER 99 | Private Chart Analysis Workspace"
-            )
+    )
