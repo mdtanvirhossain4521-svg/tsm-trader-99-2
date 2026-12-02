@@ -312,3 +312,482 @@
       border: 1px solid rgba(57, 255, 20, 0.45);
       color: #d6ffde;
     }
+
+    .warn-banner {
+      margin-top: 10px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      background: rgba(255, 170, 0, 0.14);
+      border: 1px solid var(--warn);
+      color: #ffe6b3;
+    }
+
+    .err-banner {
+      margin-top: 10px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      background: rgba(255, 77, 77, 0.15);
+      border: 1px solid var(--danger);
+      color: #ffd6d6;
+    }
+
+    .upload-zone {
+      border: 1.5px dashed var(--neon);
+      border-radius: 14px;
+      padding: 24px 16px;
+      text-align: center;
+      background: rgba(8, 20, 14, 0.78);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .upload-zone:hover {
+      background: rgba(14, 34, 23, 0.90);
+      box-shadow: 0 0 18px rgba(57, 255, 20, 0.25);
+    }
+
+    .scan-stage {
+      position: relative;
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid var(--neon);
+      box-shadow: 0 0 24px rgba(57, 255, 20, 0.42);
+      margin-top: 14px;
+    }
+
+    .scan-stage img {
+      width: 100%;
+      display: block;
+    }
+
+    .scan-overlay-grid {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(rgba(57, 255, 20, 0.14) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(57, 255, 20, 0.14) 1px, transparent 1px);
+      background-size: 24px 24px;
+      pointer-events: none;
+    }
+
+    .scan-beam {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 20%;
+      background: linear-gradient(to bottom, transparent, rgba(57, 255, 20, 0.50), transparent);
+      border-top: 2px solid var(--neon);
+      border-bottom: 2px solid var(--neon-soft);
+      animation: beamSweep 1.15s linear infinite;
+      pointer-events: none;
+    }
+
+    @keyframes beamSweep {
+      0% { top: -20%; }
+      100% { top: 100%; }
+    }
+
+    .scan-hud-tag {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(3, 8, 5, 0.92);
+      color: var(--neon);
+      border: 1px solid var(--neon);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .progress-wrap {
+      width: 100%;
+      height: 8px;
+      background: rgba(57, 255, 20, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #1ea808, #39ff14, #b5ffaa);
+      transition: width 0.1s linear;
+    }
+
+    .signal-card {
+      margin-top: 14px;
+      padding: 22px;
+      border-radius: 14px;
+      text-align: center;
+    }
+
+    .sig-buy {
+      background: linear-gradient(135deg, rgba(57, 255, 20, 0.18), rgba(7, 25, 13, 0.96));
+      border: 2px solid var(--neon);
+      box-shadow: 0 0 26px rgba(57, 255, 20, 0.34);
+    }
+
+    .sig-sell {
+      background: linear-gradient(135deg, rgba(255, 77, 77, 0.20), rgba(28, 9, 11, 0.96));
+      border: 2px solid var(--danger);
+      box-shadow: 0 0 26px rgba(255, 77, 77, 0.34);
+    }
+
+    .sig-wait {
+      background: linear-gradient(135deg, rgba(255, 170, 0, 0.18), rgba(28, 19, 7, 0.96));
+      border: 2px solid var(--warn);
+      box-shadow: 0 0 26px rgba(255, 170, 0, 0.30);
+    }
+
+    .footer {
+      text-align: center;
+      margin-top: 26px;
+      font-size: 12px;
+      color: #82a88c;
+    }
+  </style>
+</head>
+<body>
+  <div class="cyber-grid"></div>
+
+  <div class="container">
+    <div id="authScreen" class="auth-wrapper">
+      <div class="hero-card">
+        <div class="laser-line"></div>
+        <div class="status-pill"><span class="led"></span><span>PRIVATE ACCESS // ENCRYPTED GATEWAY</span></div>
+        <div class="radar-stage">
+          <div class="ring-1"></div>
+          <div class="ring-2"></div>
+          <div class="logo-core">
+            <img src="/static/tsm_logo.png" onerror="this.style.display='none';this.parentElement.innerHTML='<span style=\'color:#39ff14;font-size:26px;font-weight:bold;\'>TSM</span>';" alt="TSM Logo" />
+          </div>
+        </div>
+        <h1>TSM TRADER 99</h1>
+        <div class="subtitle">&gt;_ NEURAL CHART VISION TERMINAL</div>
+
+        <div class="input-group">
+          <label for="passInput">ENTER ACCESS PASSWORD</label>
+          <input type="password" id="passInput" placeholder="••••••••••••" />
+          <button class="cyber-btn" id="unlockBtn">UNLOCK ANALYZER</button>
+          <div id="authError" class="err-banner hidden"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="workspaceScreen" class="hidden">
+      <div class="hero-card">
+        <div class="laser-line"></div>
+        <div class="status-pill"><span class="led"></span><span>SYSTEM ONLINE // QUANT VISION ENGINE ACTIVE</span></div>
+        <div class="radar-stage" style="width:128px;height:128px;">
+          <div class="ring-1"></div>
+          <div class="ring-2"></div>
+          <div class="logo-core" style="width:96px;height:96px;">
+            <img src="/static/tsm_logo.png" onerror="this.style.display='none';this.parentElement.innerHTML='<span style=\'color:#39ff14;font-size:22px;font-weight:bold;\'>TSM</span>';" alt="TSM Logo" />
+          </div>
+        </div>
+        <h1>TSM TRADER 99</h1>
+        <div class="subtitle">UNIVERSAL CHART IMAGE ANALYSIS WORKSPACE</div>
+      </div>
+
+      <div class="sec-header">&gt;_ LIVE TELEMETRY &amp; CANDLE SYNC</div>
+      <div class="grid-3">
+        <div class="metric-card">
+          <div class="metric-label">QUOTEX UTC</div>
+          <div class="metric-val" id="utcClock">--:--:--</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">CANDLE TIMER</div>
+          <div class="metric-val" id="candleTimer">00:--</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">BANGLADESH</div>
+          <div class="metric-val" id="bdClock">--:--:-- --</div>
+        </div>
+      </div>
+
+      <div class="sec-header">&gt;_ SELECT MARKET MODE</div>
+      <div class="grid-2">
+        <button class="cyber-btn active-mode" id="otcBtn">OTC MARKET</button>
+        <button class="cyber-btn" id="realBtn">REAL MARKET</button>
+      </div>
+      <div id="marketStatus" class="info-banner">Selected Workspace: <b>OTC</b> — Official economic news calendar does not drive OTC quotes.</div>
+      <div id="newsBanner" class="warn-banner hidden"></div>
+
+      <div class="sec-header">&gt;_ UPLOAD CHART SCREENSHOT</div>
+      <div class="upload-zone" id="dropZone">
+        <div style="font-size:16px;color:var(--neon);margin-bottom:6px;">[ CLICK TO UPLOAD CHART SCREENSHOT ]</div>
+        <div style="font-size:12px;color:#9ab8a3;">Supports PNG, JPG, WEBP</div>
+        <input type="file" id="chartInput" accept="image/png,image/jpeg,image/webp" class="hidden" />
+      </div>
+
+      <div id="scanSection" class="hidden">
+        <div class="scan-stage">
+          <img id="chartPreview" src="" alt="Chart Preview" />
+          <div id="scanGrid" class="scan-overlay-grid"></div>
+          <div id="scanBeam" class="scan-beam"></div>
+          <div id="scanBadge" class="scan-hud-tag">SCANNING CHART • 1/5 CANDLES</div>
+        </div>
+        <div id="scanStatusText" style="margin-top:8px;font-size:12.5px;color:var(--neon-soft);">Initializing 5.5s multi-layer vision scan...</div>
+        <div id="progressWrap" class="progress-wrap">
+          <div id="progressBar" class="progress-bar"></div>
+        </div>
+      </div>
+
+      <div id="resultSection" class="hidden">
+        <div id="signalCard" class="signal-card sig-buy">
+          <div style="font-size:12px;letter-spacing:1.4px;margin-bottom:4px;">&gt;_ SIGNAL OUTPUT</div>
+          <h2 id="signalTitle" style="font-size:28px;margin-bottom:6px;">SIGNAL: BUY (CALL)</h2>
+          <div style="font-size:16px;margin-bottom:4px;">Workspace: <b id="resMode">OTC</b></div>
+          <div style="font-size:16px;">AI Confidence Score: <b id="resConf">75.0%</b></div>
+        </div>
+
+        <div class="grid-2" style="margin-top:12px;">
+          <div class="metric-card">
+            <div class="metric-label">BULLISH WEIGHT</div>
+            <div class="metric-val" id="resBull">0%</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">BEARISH WEIGHT</div>
+            <div class="metric-val" id="resBear">0%</div>
+          </div>
+        </div>
+
+        <div class="sec-header">&gt;_ MARKET STRUCTURE &amp; PATTERN DIAGNOSTICS</div>
+        <div class="grid-3">
+          <div class="metric-card">
+            <div class="metric-label">DETECTED TREND</div>
+            <div class="metric-val" style="font-size:16px;" id="resTrend">-</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">VOLATILITY STATE</div>
+            <div class="metric-val" style="font-size:16px;" id="resVol">-</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">CANDLE BODIES</div>
+            <div class="metric-val" style="font-size:18px;" id="resBars">0</div>
+          </div>
+        </div>
+
+        <div id="resPatterns" class="info-banner"></div>
+      </div>
+
+      <div class="footer">TSM TRADER 99 // Private Cyber Chart Analysis Workspace</div>
+    </div>
+  </div>
+
+  <script>
+    let accessKey = "";
+    let marketMode = "OTC";
+
+    function updateClocks() {
+      const now = new Date();
+      const utcH = String(now.getUTCHours()).padStart(2, "0");
+      const utcM = String(now.getUTCMinutes()).padStart(2, "0");
+      const utcS = String(now.getUTCSeconds()).padStart(2, "0");
+      document.getElementById("utcClock").textContent = `${utcH}:${utcM}:${utcS}`;
+
+      const rem = 59 - now.getUTCSeconds();
+      document.getElementById("candleTimer").textContent = `00:${String(rem).padStart(2, "0")}`;
+
+      const bdStr = now.toLocaleTimeString("en-US", {
+        timeZone: "Asia/Dhaka",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: true
+      });
+      document.getElementById("bdClock").textContent = bdStr;
+    }
+    setInterval(updateClocks, 1000);
+    updateClocks();
+
+    async function attemptUnlock() {
+      const pass = document.getElementById("passInput").value;
+      const errBox = document.getElementById("authError");
+      errBox.classList.add("hidden");
+
+      try {
+        const res = await fetch("/api/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: pass })
+        });
+        if (!res.ok) {
+          errBox.textContent = "ACCESS DENIED // Incorrect password";
+          errBox.classList.remove("hidden");
+          return;
+        }
+        const data = await res.json();
+        accessKey = data.token;
+        document.getElementById("authScreen").classList.add("hidden");
+        document.getElementById("workspaceScreen").classList.remove("hidden");
+      } catch (e) {
+        errBox.textContent = "Connection error. Try again.";
+        errBox.classList.remove("hidden");
+      }
+    }
+
+    document.getElementById("unlockBtn").addEventListener("click", attemptUnlock);
+    document.getElementById("passInput").addEventListener("keypress", (e) => {
+      if (e.key === "Enter") attemptUnlock();
+    });
+
+    const otcBtn = document.getElementById("otcBtn");
+    const realBtn = document.getElementById("realBtn");
+    const marketStatus = document.getElementById("marketStatus");
+    const newsBanner = document.getElementById("newsBanner");
+
+    otcBtn.addEventListener("click", () => {
+      marketMode = "OTC";
+      otcBtn.classList.add("active-mode");
+      realBtn.classList.remove("active-mode");
+      marketStatus.innerHTML = "Selected Workspace: <b>OTC</b> — Official economic news calendar does not drive OTC quotes.";
+      newsBanner.classList.add("hidden");
+    });
+
+    realBtn.addEventListener("click", async () => {
+      marketMode = "REAL";
+      realBtn.classList.add("active-mode");
+      otcBtn.classList.remove("active-mode");
+      marketStatus.innerHTML = "Selected Workspace: <b>REAL</b> — Checking Forex Factory high-impact news...";
+      newsBanner.classList.remove("hidden");
+      newsBanner.textContent = "Fetching live economic calendar...";
+
+      try {
+        const res = await fetch("/api/news", {
+          headers: { "X-Access-Key": accessKey }
+        });
+        const data = await res.json();
+        if (data.ok && data.items && data.items.length > 0) {
+          newsBanner.textContent = "High-Impact News Alert (REAL Market): " + data.items.join(" | ");
+        } else {
+          newsBanner.textContent = "REAL Market News Status: No live high-impact alert fetched or feed unavailable.";
+        }
+      } catch (e) {
+        newsBanner.textContent = "REAL Market News Status: Unable to reach news feed.";
+      }
+    });
+
+    const dropZone = document.getElementById("dropZone");
+    const chartInput = document.getElementById("chartInput");
+    dropZone.addEventListener("click", () => chartInput.click());
+
+    chartInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        document.getElementById("chartPreview").src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+
+      const scanSection = document.getElementById("scanSection");
+      const resultSection = document.getElementById("resultSection");
+      const scanGrid = document.getElementById("scanGrid");
+      const scanBeam = document.getElementById("scanBeam");
+      const scanBadge = document.getElementById("scanBadge");
+      const progressWrap = document.getElementById("progressWrap");
+      const progressBar = document.getElementById("progressBar");
+      const scanStatusText = document.getElementById("scanStatusText");
+
+      scanSection.classList.remove("hidden");
+      resultSection.classList.add("hidden");
+      scanGrid.classList.remove("hidden");
+      scanBeam.classList.remove("hidden");
+      progressWrap.classList.remove("hidden");
+
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("market_mode", marketMode);
+
+      const apiPromise = fetch("/api/analyze", {
+        method: "POST",
+        headers: { "X-Access-Key": accessKey },
+        body: formData
+      }).then(async (r) => {
+        if (!r.ok) throw new Error("Analysis failed");
+        return r.json();
+      });
+
+      const SCAN_MS = 5500;
+      const startTime = performance.now();
+
+      await new Promise((resolve) => {
+        function tick(now) {
+          const elapsed = now - startTime;
+          const pct = Math.min((elapsed / SCAN_MS) * 100, 100);
+          progressBar.style.width = `${pct}%`;
+
+          if (elapsed < 1100) {
+            scanBadge.textContent = "SCANNING CHART • 1/5 CANDLES";
+            scanStatusText.textContent = `>_ Scanning candle bodies & chart geometry... (${(elapsed / 1000).toFixed(1)}s / 5.5s)`;
+          } else if (elapsed < 2200) {
+            scanBadge.textContent = "SCANNING CHART • 2/5 TREND";
+            scanStatusText.textContent = `>_ Detecting market trend direction... (${(elapsed / 1000).toFixed(1)}s / 5.5s)`;
+          } else if (elapsed < 3300) {
+            scanBadge.textContent = "SCANNING CHART • 3/5 VOLATILITY";
+            scanStatusText.textContent = `>_ Checking volatility & price spikes... (${(elapsed / 1000).toFixed(1)}s / 5.5s)`;
+          } else if (elapsed < 4400) {
+            scanBadge.textContent = "SCANNING CHART • 4/5 PATTERNS";
+            scanStatusText.textContent = `>_ Analyzing candlestick patterns & recent zone... (${(elapsed / 1000).toFixed(1)}s / 5.5s)`;
+          } else {
+            scanBadge.textContent = "SCANNING CHART • 5/5 FINALIZING";
+            scanStatusText.textContent = `>_ Calculating weighted AI signal... (${Math.min(elapsed / 1000, 5.5).toFixed(1)}s / 5.5s)`;
+          }
+
+          if (elapsed < SCAN_MS) {
+            requestAnimationFrame(tick);
+          } else {
+            resolve();
+          }
+        }
+        requestAnimationFrame(tick);
+      });
+
+      try {
+        const res = await apiPromise;
+        scanGrid.classList.add("hidden");
+        scanBeam.classList.add("hidden");
+        progressWrap.classList.add("hidden");
+        scanBadge.textContent = "SCAN COMPLETE • VERIFIED";
+        scanStatusText.textContent = "Scanned Chart Screenshot";
+
+        const sigCard = document.getElementById("signalCard");
+        sigCard.className = "signal-card";
+        const sigTitle = document.getElementById("signalTitle");
+
+        if (res.signal_type === "buy") {
+          sigCard.classList.add("sig-buy");
+          sigTitle.style.color = "#39ff14";
+        } else if (res.signal_type === "sell") {
+          sigCard.classList.add("sig-sell");
+          sigTitle.style.color = "#ff4d4d";
+        } else {
+          sigCard.classList.add("sig-wait");
+          sigTitle.style.color = "#ffaa00";
+        }
+
+        sigTitle.textContent = `SIGNAL: ${res.signal}`;
+        document.getElementById("resMode").textContent = res.market_mode;
+        document.getElementById("resConf").textContent = `${res.confidence}%`;
+        document.getElementById("resBull").textContent = `${res.bullish_score}%`;
+        document.getElementById("resBear").textContent = `${res.bearish_score}%`;
+        document.getElementById("resTrend").textContent = res.trend;
+        document.getElementById("resVol").textContent = res.volatility;
+        document.getElementById("resBars").textContent = res.bar_count;
+        document.getElementById("resPatterns").innerHTML = `<b>Detected Patterns:</b> ${res.pattern_text} &nbsp;|&nbsp; Recent Zone — Bullish: ${res.rec_bull}% | Bearish: ${res.rec_bear}%`;
+
+        resultSection.classList.remove("hidden");
+      } catch (err) {
+        scanStatusText.textContent = "Image processing failed. Please try another screenshot.";
+      }
+    });
+  </script>
+</body>
+  </html>
