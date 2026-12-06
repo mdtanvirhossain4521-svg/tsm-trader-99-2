@@ -214,19 +214,18 @@
       margin-bottom: 6px;
     }
 
-    input[type="password"] {
+    input[type="password"], input[type="text"], textarea {
       width: 100%;
-      padding: 13px 14px;
+      padding: 12px 14px;
       border-radius: 10px;
       background: #040b07;
       border: 1.5px solid rgba(57, 255, 20, 0.55);
       color: var(--neon);
-      font-size: 15px;
+      font-size: 14px;
       outline: none;
-      margin-bottom: 12px;
     }
 
-    input[type="password"]:focus {
+    input[type="password"]:focus, input[type="text"]:focus, textarea:focus {
       border-color: var(--neon);
       box-shadow: 0 0 14px rgba(57, 255, 20, 0.35);
     }
@@ -381,17 +380,6 @@
 
     .qx-search {
       flex: 1;
-      padding: 10px 12px;
-      border-radius: 8px;
-      background: #1b1f29;
-      border: 1px solid var(--qx-border);
-      color: #f3f4f6;
-      font-size: 13px;
-      outline: none;
-    }
-
-    .qx-search:focus {
-      border-color: var(--neon);
     }
 
     .qx-sort-btn {
@@ -737,6 +725,17 @@
           <button type="button" id="sortProfitBtn" class="qx-sort-btn">Sort: Profit</button>
         </div>
         <div id="pairList" class="qx-list"></div>
+
+        <div style="margin-top:12px;border-top:1px solid var(--qx-border);padding-top:10px;">
+          <div style="font-size:12px;color:var(--neon-soft);margin-bottom:6px;">
+            &gt;_ QUICK LIVE PAYOUT SYNC (Paste Quotex pair text or single override, e.g. AUD/JPY (OTC) 90 87 +0.79)
+          </div>
+          <textarea id="quickSyncText" rows="2" placeholder="Paste Quotex pair lines here..."></textarea>
+          <button type="button" id="applySyncBtn" class="cyber-btn" style="margin-top:8px;padding:10px 14px;font-size:12px;">
+            SYNC PAYOUTS TO CURRENT MODE
+          </button>
+          <div id="syncMsg" class="info-banner hidden"></div>
+        </div>
       </div>
 
       <div class="sec-header">&gt;_ UPLOAD CHART SCREENSHOT</div>
@@ -921,14 +920,57 @@
         }
         updateSelectedHeader();
         renderPairsList();
-      } catch (e) {
-        // ignore transient error
-      }
+      } catch (e) {}
     }
 
     setInterval(() => {
       if (accessKey) loadMarkets(marketMode);
     }, 15000);
+
+    document.getElementById("applySyncBtn").addEventListener("click", async () => {
+      const raw = document.getElementById("quickSyncText").value.trim();
+      const msgBox = document.getElementById("syncMsg");
+      msgBox.classList.remove("hidden");
+      if (!raw) {
+        msgBox.textContent = "Please paste pair lines first.";
+        return;
+      }
+
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const items = [];
+      for (const line of lines) {
+        const pairMatch = line.match(/[A-Z]{3}\/[A-Z]{3}(?:\s*\(OTC\))?/i);
+        if (!pairMatch) continue;
+        const pairName = pairMatch[0].toUpperCase().replace(/\s+\(OTC\)/, " (OTC)");
+        const rest = line.slice(pairMatch.index + pairMatch[0].length);
+        const pctMatches = [...rest.matchAll(/([+-]?\d+(?:\.\d+)?)%?/g)].map(m => parseFloat(m[1]));
+        const p1 = pctMatches.length > 0 ? Math.round(pctMatches[0]) : 90;
+        const p5 = pctMatches.length > 1 ? Math.round(pctMatches[1]) : p1;
+        const chg = pctMatches.length > 2 ? pctMatches[2] : 0.0;
+        items.push({ pair: pairName, payout_1m: p1, payout_5m: p5, change_24h: chg });
+      }
+
+      if (items.length === 0) {
+        msgBox.textContent = "No valid currency pair found in input.";
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/sync-payouts", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Access-Key": accessKey
+          },
+          body: JSON.stringify({ mode: marketMode, items })
+        });
+        const out = await res.json();
+        msgBox.textContent = `Synced ${out.synced_count} pair(s) into ${marketMode}.`;
+        await loadMarkets(marketMode);
+      } catch (e) {
+        msgBox.textContent = "Sync failed.";
+      }
+    });
 
     document.getElementById("pairSearch").addEventListener("input", renderPairsList);
     document.getElementById("sortProfitBtn").addEventListener("click", () => {
@@ -1126,4 +1168,4 @@
     });
   </script>
 </body>
-            </html>
+  </html>
