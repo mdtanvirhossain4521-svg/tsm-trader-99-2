@@ -234,27 +234,26 @@ def fetch_high_impact_news() -> Dict:
 
 
 def detect_support_resistance(bars: List[Dict], rh: int) -> Dict:
-    """Auto-detect nearest resistance (upper swing high) and support (lower swing low)."""
     if len(bars) < 4:
         return {"resistance_y": None, "support_y": None, "sr_note": "Auto S/R: Limited bars"}
 
     tops = [float(b["top"]) for b in bars]
     bots = [float(b["bot"]) for b in bars]
     last_bar = bars[-1]
-    cur_mid = float(last_bar["mid"])
+    cur_close_y = float(last_bar["top"] if last_bar["color"] == "bull" else last_bar["bot"])
 
-    upper_candidates = [t for t in tops[:-1] if t < cur_mid - max(rh * 0.015, 4.0)]
-    lower_candidates = [b for b in bots[:-1] if b > cur_mid + max(rh * 0.015, 4.0)]
+    upper_candidates = [t for t in tops[:-1] if t < cur_close_y - max(rh * 0.015, 4.0)]
+    lower_candidates = [b for b in bots[:-1] if b > cur_close_y + max(rh * 0.015, 4.0)]
 
     resistance_y = float(min(upper_candidates)) if upper_candidates else float(min(tops))
     support_y = float(max(lower_candidates)) if lower_candidates else float(max(bots))
 
-    dist_res = abs(cur_mid - resistance_y)
-    dist_sup = abs(support_y - cur_mid)
+    dist_res = abs(cur_close_y - resistance_y)
+    dist_sup = abs(support_y - cur_close_y)
     near_threshold = max(rh * 0.045, 10.0)
 
     if dist_res <= near_threshold and dist_sup > near_threshold:
-        sr_note = "Near Auto Resistance (Bearish Rejection Risk)"
+        sr_note = "Near Auto Resistance (Bearish Rejection Zone)"
     elif dist_sup <= near_threshold and dist_res > near_threshold:
         sr_note = "Near Auto Support (Bullish Bounce Zone)"
     else:
@@ -275,7 +274,6 @@ def detect_candle_patterns(recent_bars: List[Dict]) -> List[str]:
     last_b = recent_bars[-1]
     prev_b = recent_bars[-2]
 
-    # Rejection / Pin bar clue from relative body height
     if last_b["h"] > 0 and last_b["h"] < prev_b["h"] * 0.45:
         patterns.append("Small / Exhaustion Candle")
     elif last_b["h"] > prev_b["h"] * 1.45:
@@ -368,7 +366,7 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
             "trend": "Unclear / Insufficient Bars",
             "volatility": "Unknown",
             "bar_count": bar_count,
-            "pattern_text": "Insufficient clear candle bodies | Next Size: N/A",
+            "pattern_text": "Insufficient clear candle bodies | Next Candle: WAIT",
             "market_mode": str(market_mode),
         }
 
@@ -381,17 +379,17 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
 
     if norm_slope > 0.25:
         trend = "Bullish Uptrend"
-        trend_bias = float(min(norm_slope * 12.0, 20.0))
+        trend_bias = float(min(norm_slope * 11.0, 18.0))
     elif norm_slope < -0.25:
         trend = "Bearish Downtrend"
-        trend_bias = float(max(norm_slope * 12.0, -20.0))
+        trend_bias = float(max(norm_slope * 11.0, -18.0))
     else:
         trend = "Sideways / Choppy"
         trend_bias = 0.0
 
-    # 2. Candle pressure (weighted recent candles)
+    # 2. Recent candle pressure (heavier weight on the very last 2 candles)
     recent_bars = bars[-4:] if len(bars) >= 4 else bars
-    recent_weights = [float(v) for v in np.linspace(1.0, 2.3, len(recent_bars))]
+    recent_weights = [float(v) for v in np.linspace(1.0, 2.8, len(recent_bars))]
     bull_w = 0.0
     bear_w = 0.0
     for b, wt in zip(recent_bars, recent_weights):
@@ -405,7 +403,7 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
     rec_bull = float(round((bull_w / rec_total) * 100.0, 1))
     rec_bear = float(round((bear_w / rec_total) * 100.0, 1))
 
-    # 3. Volatility & projected next candle size
+    # 3. Volatility & last candle pressure check
     heights = [float(b["h"]) for b in bars]
     avg_h = float(sum(heights) / max(len(heights), 1))
     last_bar = bars[-1]
@@ -430,50 +428,61 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
     sr_info = detect_support_resistance(bars, rh)
     patterns = detect_candle_patterns(recent_bars)
 
-    bullish_score = float(0.55 * rec_bull + 0.45 * (50.0 + trend_bias))
-    bearish_score = float(0.55 * rec_bear + 0.45 * (50.0 - trend_bias))
+    bullish_score = float(0.65 * rec_bull + 0.35 * (50.0 + trend_bias))
+    bearish_score = float(0.65 * rec_bear + 0.35 * (50.0 - trend_bias))
 
     if "Bullish Engulfing" in patterns or "3 Green Momentum" in patterns:
-        bullish_score += 5.0
+        bullish_score += 5.5
     if "Bearish Engulfing" in patterns or "3 Red Momentum" in patterns:
+        bearish_score += 5.5
+
+    if "Bearish Rejection Zone" in sr_info["sr_note"]:
         bearish_score += 5.0
-
-    # Auto S/R pressure adjustment
-    if "Bearish Rejection Risk" in sr_info["sr_note"]:
-        bearish_score += 4.5
     elif "Bullish Bounce Zone" in sr_info["sr_note"]:
-        bullish_score += 4.5
+        bullish_score += 5.0
 
-    strong_opposing_pullback = (
-        trend == "Bullish Uptrend" and rec_bear > 62.0 and last_bar["color"] == "bear"
-    ) or (
-        trend == "Bearish Downtrend" and rec_bull > 62.0 and last_bar["color"] == "bull"
-    )
+    # Human-like price action check: never buy into a large red drop candle, or sell into a large green surge candle
+    strong_last_bear = last_bar["color"] == "bear" and last_h >= avg_h * 1.15
+    strong_last_bull = last_bar["color"] == "bull" and last_h >= avg_h * 1.15
 
-    if "High Spike" in volatility or strong_opposing_pullback:
-        bullish_score = float(0.75 * bullish_score + 0.25 * 50.0)
-        bearish_score = float(0.75 * bearish_score + 0.25 * 50.0)
+    if strong_last_bear:
+        bearish_score += 8.0
+        bullish_score -= 6.0
+    elif strong_last_bull:
+        bullish_score += 8.0
+        bearish_score -= 6.0
+
+    bullish_score = float(max(bullish_score, 5.0))
+    bearish_score = float(max(bearish_score, 5.0))
 
     total_score = max(float(bullish_score + bearish_score), 1.0)
     bull_pct = float(round((bullish_score / total_score) * 100.0, 1))
     bear_pct = float(round((bearish_score / total_score) * 100.0, 1))
     edge = float(abs(bull_pct - bear_pct))
 
-    if edge < 6.0 and "Sideways" in trend:
+    # Avoid weak/conflicted signals, while giving clear UP/DOWN when pressure aligns
+    conflicted_bear_in_uptrend = (
+        trend == "Bullish Uptrend" and strong_last_bear and bear_pct < 60.0
+    )
+    conflicted_bull_in_downtrend = (
+        trend == "Bearish Downtrend" and strong_last_bull and bull_pct < 60.0
+    )
+
+    if edge < 7.5 or conflicted_bear_in_uptrend or conflicted_bull_in_downtrend:
         signal = "WAIT / NO CLEAR SETUP"
         signal_type = "wait"
         next_dir = "WAIT"
         confidence = float(round(min(54.0 + edge * 0.5, 65.0), 1))
-    elif bull_pct >= bear_pct:
+    elif bull_pct > bear_pct:
         signal = "BUY (CALL)"
         signal_type = "buy"
         next_dir = "UP"
-        confidence = float(round(min(60.0 + edge * 0.65, 90.0), 1))
+        confidence = float(round(min(61.0 + edge * 0.65, 90.0), 1))
     else:
         signal = "SELL (PUT)"
         signal_type = "sell"
         next_dir = "DOWN"
-        confidence = float(round(min(60.0 + edge * 0.65, 90.0), 1))
+        confidence = float(round(min(61.0 + edge * 0.65, 90.0), 1))
 
     pattern_summary = ", ".join(patterns) if patterns else "Standard Price Action"
     full_pattern_text = (
