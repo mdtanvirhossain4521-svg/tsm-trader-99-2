@@ -202,9 +202,9 @@ def build_pair_metrics(pair_name: str, mode: str) -> Dict:
         "pair": pair_name,
         "flag1": f1,
         "flag2": f2,
-        "payout_1m": payout_1m,
-        "payout_5m": payout_5m,
-        "change_24h": round(raw_delta, 2),
+        "payout_1m": int(payout_1m),
+        "payout_5m": int(payout_5m),
+        "change_24h": float(round(raw_delta, 2)),
         "source": "MARKET_FEED",
     }
 
@@ -274,16 +274,16 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
             if len(ys) < 2:
                 continue
             top_y, bot_y = int(np.min(ys)), int(np.max(ys))
-            height_px = max(bot_y - top_y, 1)
+            height_px = int(max(bot_y - top_y, 1))
             if height_px < max(rh * 0.012, 3):
                 continue
-            mid_y = (top_y + bot_y) / 2.0
+            mid_y = float((top_y + bot_y) / 2.0)
             g_cnt = int(np.count_nonzero(green_clean[:, c_left : c_right + 1]))
             r_cnt = int(np.count_nonzero(red_clean[:, c_left : c_right + 1]))
             color = "bull" if g_cnt >= r_cnt else "bear"
             bars.append(
                 {
-                    "x": (c_left + c_right) / 2.0,
+                    "x": float((c_left + c_right) / 2.0),
                     "top": top_y,
                     "bot": bot_y,
                     "mid": mid_y,
@@ -292,7 +292,7 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
                 }
             )
 
-    bar_count = len(bars)
+    bar_count = int(len(bars))
     if bar_count < 2:
         return {
             "signal": "WAIT / NO TRADE (UNCLEAR CHART)",
@@ -306,41 +306,41 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
             "volatility": "Unknown",
             "bar_count": bar_count,
             "pattern_text": "Insufficient clear candles",
-            "market_mode": market_mode,
+            "market_mode": str(market_mode),
         }
 
     recent_bars = bars[-5:]
-    recent_weights = np.linspace(1.0, 2.2, len(recent_bars), dtype=np.float32)
+    recent_weights = [float(v) for v in np.linspace(1.0, 2.2, len(recent_bars))]
     bull_w = 0.0
     bear_w = 0.0
     for b, wt in zip(recent_bars, recent_weights):
-        strength = wt * max(b["h"], 1.0)
+        strength = float(wt) * float(max(b["h"], 1.0))
         if b["color"] == "bull":
             bull_w += strength
         else:
             bear_w += strength
 
-    rec_total = max(bull_w + bear_w, 1.0)
-    rec_bull = round((bull_w / rec_total) * 100.0, 1)
-    rec_bear = round((bear_w / rec_total) * 100.0, 1)
+    rec_total = max(float(bull_w + bear_w), 1.0)
+    rec_bull = float(round((bull_w / rec_total) * 100.0, 1))
+    rec_bear = float(round((bear_w / rec_total) * 100.0, 1))
 
-    mids = np.array([b["mid"] for b in recent_bars], dtype=np.float32)
-    xs = np.arange(len(recent_bars), dtype=np.float32)
+    mids = [float(b["mid"]) for b in recent_bars]
+    xs = [float(i) for i in range(len(recent_bars))]
     slope = float(np.polyfit(xs, mids, 1)[0]) if len(recent_bars) >= 2 else 0.0
-    norm_slope = (-slope / max(rh, 1)) * 100.0
+    norm_slope = float((-slope / max(float(rh), 1.0)) * 100.0)
 
     trend_score = 0.0
     if norm_slope > 0.25:
         trend = "Bullish Momentum"
-        trend_score = min(norm_slope * 18.0, 14.0)
+        trend_score = float(min(norm_slope * 18.0, 14.0))
     elif norm_slope < -0.25:
         trend = "Bearish Momentum"
-        trend_score = max(norm_slope * 18.0, -14.0)
+        trend_score = float(max(norm_slope * 18.0, -14.0))
     else:
         trend = "Sideways / Choppy"
 
-    heights = np.array([b["h"] for b in bars], dtype=np.float32)
-    avg_h = float(np.mean(heights))
+    heights = [float(b["h"]) for b in bars]
+    avg_h = float(sum(heights) / max(len(heights), 1))
     last_bar = bars[-1]
     last_h = float(last_bar["h"])
 
@@ -365,8 +365,8 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
         if last_h < avg_h * 0.35:
             patterns.append("Small / Indecision Bar")
 
-    bullish_score = 0.70 * rec_bull + 0.30 * (50.0 + trend_score)
-    bearish_score = 0.70 * rec_bear + 0.30 * (50.0 - trend_score)
+    bullish_score = float(0.70 * rec_bull + 0.30 * (50.0 + trend_score))
+    bearish_score = float(0.70 * rec_bear + 0.30 * (50.0 - trend_score))
 
     if "Bullish Engulfing" in patterns:
         bullish_score += 5.0
@@ -378,40 +378,40 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
         bearish_score += 4.0
 
     if "High Spike" in volatility or "Sideways" in trend:
-        bullish_score = 0.5 * bullish_score + 0.5 * 50.0
-        bearish_score = 0.5 * bearish_score + 0.5 * 50.0
+        bullish_score = float(0.5 * bullish_score + 0.5 * 50.0)
+        bearish_score = float(0.5 * bearish_score + 0.5 * 50.0)
 
-    total_score = max(bullish_score + bearish_score, 1.0)
-    bull_pct = round((bullish_score / total_score) * 100.0, 1)
-    bear_pct = round((bearish_score / total_score) * 100.0, 1)
-    edge = abs(bull_pct - bear_pct)
+    total_score = max(float(bullish_score + bearish_score), 1.0)
+    bull_pct = float(round((bullish_score / total_score) * 100.0, 1))
+    bear_pct = float(round((bearish_score / total_score) * 100.0, 1))
+    edge = float(abs(bull_pct - bear_pct))
 
     if edge < 8.0 or "Small / Indecision Bar" in patterns:
         signal = "WAIT / NO CLEAR SETUP"
         signal_type = "wait"
-        confidence = round(50.0 + edge, 1)
+        confidence = float(round(50.0 + edge, 1))
     elif bull_pct > bear_pct:
         signal = "BUY (CALL)"
         signal_type = "buy"
-        confidence = round(min(56.0 + edge * 1.1, 88.0), 1)
+        confidence = float(round(min(56.0 + edge * 1.1, 88.0), 1))
     else:
         signal = "SELL (PUT)"
         signal_type = "sell"
-        confidence = round(min(56.0 + edge * 1.1, 88.0), 1)
+        confidence = float(round(min(56.0 + edge * 1.1, 88.0), 1))
 
     return {
-        "signal": signal,
-        "signal_type": signal_type,
-        "confidence": confidence,
-        "bullish_score": bull_pct,
-        "bearish_score": bear_pct,
-        "rec_bull": rec_bull,
-        "rec_bear": rec_bear,
-        "trend": trend,
-        "volatility": volatility,
-        "bar_count": bar_count,
-        "pattern_text": ", ".join(patterns) if patterns else "Standard Price Action",
-        "market_mode": market_mode,
+        "signal": str(signal),
+        "signal_type": str(signal_type),
+        "confidence": float(confidence),
+        "bullish_score": float(bull_pct),
+        "bearish_score": float(bear_pct),
+        "rec_bull": float(rec_bull),
+        "rec_bear": float(rec_bear),
+        "trend": str(trend),
+        "volatility": str(volatility),
+        "bar_count": int(bar_count),
+        "pattern_text": str(", ".join(patterns) if patterns else "Standard Price Action"),
+        "market_mode": str(market_mode),
     }
 
 
