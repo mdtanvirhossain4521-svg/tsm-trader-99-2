@@ -309,8 +309,8 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
             "market_mode": str(market_mode),
         }
 
-    recent_bars = bars[-5:]
-    recent_weights = [float(v) for v in np.linspace(1.0, 2.2, len(recent_bars))]
+    recent_bars = bars[-4:] if len(bars) >= 4 else bars
+    recent_weights = [float(v) for v in np.linspace(1.0, 2.4, len(recent_bars))]
     bull_w = 0.0
     bear_w = 0.0
     for b, wt in zip(recent_bars, recent_weights):
@@ -324,20 +324,15 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
     rec_bull = float(round((bull_w / rec_total) * 100.0, 1))
     rec_bear = float(round((bear_w / rec_total) * 100.0, 1))
 
-    mids = [float(b["mid"]) for b in recent_bars]
-    xs = [float(i) for i in range(len(recent_bars))]
-    slope = float(np.polyfit(xs, mids, 1)[0]) if len(recent_bars) >= 2 else 0.0
-    norm_slope = float((-slope / max(float(rh), 1.0)) * 100.0)
-
-    trend_score = 0.0
-    if norm_slope > 0.25:
+    if rec_bull - rec_bear >= 14.0:
         trend = "Bullish Momentum"
-        trend_score = float(min(norm_slope * 18.0, 14.0))
-    elif norm_slope < -0.25:
+        trend_score = float(min((rec_bull - 50.0) * 0.35, 14.0))
+    elif rec_bear - rec_bull >= 14.0:
         trend = "Bearish Momentum"
-        trend_score = float(max(norm_slope * 18.0, -14.0))
+        trend_score = float(max(-(rec_bear - 50.0) * 0.35, -14.0))
     else:
         trend = "Sideways / Choppy"
+        trend_score = 0.0
 
     heights = [float(b["h"]) for b in bars]
     avg_h = float(sum(heights) / max(len(heights), 1))
@@ -362,11 +357,9 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
             patterns.append("3 Green Candles")
         if b1["color"] == b2["color"] == b3["color"] == "bear":
             patterns.append("3 Red Candles")
-        if last_h < avg_h * 0.35:
-            patterns.append("Small / Indecision Bar")
 
-    bullish_score = float(0.70 * rec_bull + 0.30 * (50.0 + trend_score))
-    bearish_score = float(0.70 * rec_bear + 0.30 * (50.0 - trend_score))
+    bullish_score = float(0.75 * rec_bull + 0.25 * (50.0 + trend_score))
+    bearish_score = float(0.75 * rec_bear + 0.25 * (50.0 - trend_score))
 
     if "Bullish Engulfing" in patterns:
         bullish_score += 5.0
@@ -378,26 +371,26 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
         bearish_score += 4.0
 
     if "High Spike" in volatility or "Sideways" in trend:
-        bullish_score = float(0.5 * bullish_score + 0.5 * 50.0)
-        bearish_score = float(0.5 * bearish_score + 0.5 * 50.0)
+        bullish_score = float(0.65 * bullish_score + 0.35 * 50.0)
+        bearish_score = float(0.65 * bearish_score + 0.35 * 50.0)
 
     total_score = max(float(bullish_score + bearish_score), 1.0)
     bull_pct = float(round((bullish_score / total_score) * 100.0, 1))
     bear_pct = float(round((bearish_score / total_score) * 100.0, 1))
     edge = float(abs(bull_pct - bear_pct))
 
-    if edge < 8.0 or "Small / Indecision Bar" in patterns:
+    if edge < 8.0 or "Sideways" in trend:
         signal = "WAIT / NO CLEAR SETUP"
         signal_type = "wait"
-        confidence = float(round(50.0 + edge, 1))
+        confidence = float(round(min(50.0 + edge * 0.45, 68.0), 1))
     elif bull_pct > bear_pct:
         signal = "BUY (CALL)"
         signal_type = "buy"
-        confidence = float(round(min(56.0 + edge * 1.1, 88.0), 1))
+        confidence = float(round(min(58.0 + edge * 0.65, 92.0), 1))
     else:
         signal = "SELL (PUT)"
         signal_type = "sell"
-        confidence = float(round(min(56.0 + edge * 1.1, 88.0), 1))
+        confidence = float(round(min(58.0 + edge * 0.65, 92.0), 1))
 
     return {
         "signal": str(signal),
