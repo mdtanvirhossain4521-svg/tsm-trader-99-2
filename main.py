@@ -188,10 +188,10 @@ def build_pair_metrics(pair_name: str, mode: str) -> Dict:
     seed2 = int(digest[4:8], 16)
 
     if mode_upper == "OTC":
-        payout_1m = 82 + (seed1 % 13)  # 82% - 94%
+        payout_1m = 82 + (seed1 % 13)
         payout_5m = max(80, min(94, payout_1m - 1 + (seed2 % 3)))
     else:
-        payout_1m = 76 + (seed1 % 14)  # 76% - 89%
+        payout_1m = 76 + (seed1 % 14)
         payout_5m = max(75, min(90, payout_1m - 1 + (seed2 % 3)))
 
     raw_delta = ((seed2 % 480) - 240) / 100.0
@@ -240,7 +240,6 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
         raise ValueError("Invalid or unreadable image file.")
 
     h, w = bgr.shape[:2]
-    # Focus strictly on main candlestick region (exclude top header, right price axis, and bottom buttons)
     y1, y2 = int(h * 0.14), int(h * 0.74)
     x1, x2 = int(w * 0.04), int(w * 0.86)
     roi = bgr[y1:y2, x1:x2]
@@ -249,13 +248,12 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
 
     hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
 
-    # Strong saturated green & red candles
-    green_mask = cv2.inRange(hsv, np.array([36, 65, 55]), np.array([92, 255, 255]))
-    red_mask1 = cv2.inRange(hsv, np.array([0, 70, 55]), np.array([12, 255, 255]))
-    red_mask2 = cv2.inRange(hsv, np.array([162, 70, 55]), np.array([179, 255, 255]))
+    green_mask = cv2.inRange(hsv, np.array([32, 35, 35]), np.array([96, 255, 255]))
+    red_mask1 = cv2.inRange(hsv, np.array([0, 40, 35]), np.array([15, 255, 255]))
+    red_mask2 = cv2.inRange(hsv, np.array([160, 40, 35]), np.array([179, 255, 255]))
     red_mask = cv2.bitwise_or(red_mask1, red_mask2)
 
-    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (2, 2))
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 2))
     green_clean = cv2.morphologyEx(green_mask, cv2.MORPH_OPEN, kernel)
     red_clean = cv2.morphologyEx(red_mask, cv2.MORPH_OPEN, kernel)
 
@@ -273,11 +271,11 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
             c_left, c_right = int(seg[0]), int(seg[-1])
             seg_mask = combined_mask[:, c_left : c_right + 1]
             ys = np.where(seg_mask > 0)[0]
-            if len(ys) < 3:
+            if len(ys) < 2:
                 continue
             top_y, bot_y = int(np.min(ys)), int(np.max(ys))
             height_px = max(bot_y - top_y, 1)
-            if height_px < max(rh * 0.015, 4):
+            if height_px < max(rh * 0.012, 3):
                 continue
             mid_y = (top_y + bot_y) / 2.0
             g_cnt = int(np.count_nonzero(green_clean[:, c_left : c_right + 1]))
@@ -295,7 +293,7 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
             )
 
     bar_count = len(bars)
-    if bar_count < 3:
+    if bar_count < 2:
         return {
             "signal": "WAIT / NO TRADE (UNCLEAR CHART)",
             "signal_type": "wait",
@@ -311,7 +309,6 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
             "market_mode": market_mode,
         }
 
-    # Recent momentum window (last up to 5 candles)
     recent_bars = bars[-5:]
     recent_weights = np.linspace(1.0, 2.2, len(recent_bars), dtype=np.float32)
     bull_w = 0.0
@@ -329,8 +326,7 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
 
     mids = np.array([b["mid"] for b in recent_bars], dtype=np.float32)
     xs = np.arange(len(recent_bars), dtype=np.float32)
-    slope = float(np.polyfit(xs, mids, 1)[0])
-    # Negative slope in image y means price moving upward (smaller y = higher on chart)
+    slope = float(np.polyfit(xs, mids, 1)[0]) if len(recent_bars) >= 2 else 0.0
     norm_slope = (-slope / max(rh, 1)) * 100.0
 
     trend_score = 0.0
@@ -366,7 +362,7 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
             patterns.append("3 Green Candles")
         if b1["color"] == b2["color"] == b3["color"] == "bear":
             patterns.append("3 Red Candles")
-        if last_h < avg_h * 0.38:
+        if last_h < avg_h * 0.35:
             patterns.append("Small / Indecision Bar")
 
     bullish_score = 0.70 * rec_bull + 0.30 * (50.0 + trend_score)
@@ -381,7 +377,6 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
     if "3 Red Candles" in patterns:
         bearish_score += 4.0
 
-    # Dampen aggressive signals on spikes or sideways chop
     if "High Spike" in volatility or "Sideways" in trend:
         bullish_score = 0.5 * bullish_score + 0.5 * 50.0
         bearish_score = 0.5 * bearish_score + 0.5 * 50.0
@@ -391,8 +386,7 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
     bear_pct = round((bearish_score / total_score) * 100.0, 1)
     edge = abs(bull_pct - bear_pct)
 
-    # Require clear directional edge to avoid flip-flop signals
-    if edge < 10.0 or "Small / Indecision Bar" in patterns:
+    if edge < 8.0 or "Small / Indecision Bar" in patterns:
         signal = "WAIT / NO CLEAR SETUP"
         signal_type = "wait"
         confidence = round(50.0 + edge, 1)
@@ -498,12 +492,16 @@ async def analyze_endpoint(
     x_access_key: Optional[str] = Header(default=None),
 ):
     verify_key(x_access_key)
-    filename = file.filename or "chart.png"
-    ext = os.path.splitext(filename)[1].lower()
-    if ext not in ALLOWED_EXT:
+    filename = (file.filename or "chart.png").lower()
+    ext = os.path.splitext(filename)[1]
+    content_type = (file.content_type or "").lower()
+
+    if ext and ext not in ALLOWED_EXT and not content_type.startswith("image/"):
         raise HTTPException(status_code=400, detail="Unsupported file format")
 
     raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="Empty file uploaded")
     if len(raw_bytes) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="File too large (max 10MB)")
 
@@ -513,4 +511,4 @@ async def analyze_endpoint(
         result["trade_time"] = trade_time
         return JSONResponse(content=result)
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=f"CV Error: {str(exc)}")
