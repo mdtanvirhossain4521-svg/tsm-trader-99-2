@@ -240,41 +240,26 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
         raise ValueError("Invalid or unreadable image file.")
 
     h, w = bgr.shape[:2]
-    # Mobile & desktop chart area (avoids top balance/promo bar and bottom Buy/Sell controls)
-    y1, y2 = int(h * 0.12), int(h * 0.78)
-    x1, x2 = int(w * 0.03), int(w * 0.94)
+    # Focus strictly on main candlestick region (exclude top header, right price axis, and bottom buttons)
+    y1, y2 = int(h * 0.14), int(h * 0.74)
+    x1, x2 = int(w * 0.04), int(w * 0.86)
     roi = bgr[y1:y2, x1:x2]
     if roi.size == 0:
         roi = bgr
 
     hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
 
-    # Broader green & red HSV ranges for Quotex mobile/desktop charts
-    green_mask = cv2.inRange(hsv, np.array([32, 35, 35]), np.array([96, 255, 255]))
-    red_mask1 = cv2.inRange(hsv, np.array([0, 40, 35]), np.array([15, 255, 255]))
-    red_mask2 = cv2.inRange(hsv, np.array([160, 40, 35]), np.array([179, 255, 255]))
+    # Strong saturated green & red candles
+    green_mask = cv2.inRange(hsv, np.array([36, 65, 55]), np.array([92, 255, 255]))
+    red_mask1 = cv2.inRange(hsv, np.array([0, 70, 55]), np.array([12, 255, 255]))
+    red_mask2 = cv2.inRange(hsv, np.array([162, 70, 55]), np.array([179, 255, 255]))
     red_mask = cv2.bitwise_or(red_mask1, red_mask2)
 
-    # Light denoising without wiping out thin mobile candles
-    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 2))
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (2, 2))
     green_clean = cv2.morphologyEx(green_mask, cv2.MORPH_OPEN, kernel)
     red_clean = cv2.morphologyEx(red_mask, cv2.MORPH_OPEN, kernel)
 
-    green_px = float(np.count_nonzero(green_clean))
-    red_px = float(np.count_nonzero(red_clean))
-    total_px = max(green_px + red_px, 1.0)
-
-    bull_ratio = (green_px / total_px) * 100.0
-    bear_ratio = (red_px / total_px) * 100.0
-
     rh, rw = roi.shape[:2]
-    rec_start = int(rw * 0.68)
-    rec_green = float(np.count_nonzero(green_clean[:, rec_start:]))
-    rec_red = float(np.count_nonzero(red_clean[:, rec_start:]))
-    rec_total = max(rec_green + rec_red, 1.0)
-    rec_bull = (rec_green / rec_total) * 100.0
-    rec_bear = (rec_red / rec_total) * 100.0
-
     combined_mask = cv2.bitwise_or(green_clean, red_clean)
     cols_active = np.where(np.sum(combined_mask > 0, axis=0) >= 2)[0]
 
@@ -288,11 +273,13 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
             c_left, c_right = int(seg[0]), int(seg[-1])
             seg_mask = combined_mask[:, c_left : c_right + 1]
             ys = np.where(seg_mask > 0)[0]
-            if len(ys) < 2:
+            if len(ys) < 3:
                 continue
             top_y, bot_y = int(np.min(ys)), int(np.max(ys))
-            mid_y = (top_y + bot_y) / 2.0
             height_px = max(bot_y - top_y, 1)
+            if height_px < max(rh * 0.015, 4):
+                continue
+            mid_y = (top_y + bot_y) / 2.0
             g_cnt = int(np.count_nonzero(green_clean[:, c_left : c_right + 1]))
             r_cnt = int(np.count_nonzero(red_clean[:, c_left : c_right + 1]))
             color = "bull" if g_cnt >= r_cnt else "bear"
@@ -308,85 +295,115 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
             )
 
     bar_count = len(bars)
-    trend = "Sideways / Consolidation"
+    if bar_count < 3:
+        return {
+            "signal": "WAIT / NO TRADE (UNCLEAR CHART)",
+            "signal_type": "wait",
+            "confidence": 50.0,
+            "bullish_score": 50.0,
+            "bearish_score": 50.0,
+            "rec_bull": 50.0,
+            "rec_bear": 50.0,
+            "trend": "Unclear / Insufficient Bars",
+            "volatility": "Unknown",
+            "bar_count": bar_count,
+            "pattern_text": "Insufficient clear candles",
+            "market_mode": market_mode,
+        }
+
+    # Recent momentum window (last up to 5 candles)
+    recent_bars = bars[-5:]
+    recent_weights = np.linspace(1.0, 2.2, len(recent_bars), dtype=np.float32)
+    bull_w = 0.0
+    bear_w = 0.0
+    for b, wt in zip(recent_bars, recent_weights):
+        strength = wt * max(b["h"], 1.0)
+        if b["color"] == "bull":
+            bull_w += strength
+        else:
+            bear_w += strength
+
+    rec_total = max(bull_w + bear_w, 1.0)
+    rec_bull = round((bull_w / rec_total) * 100.0, 1)
+    rec_bear = round((bear_w / rec_total) * 100.0, 1)
+
+    mids = np.array([b["mid"] for b in recent_bars], dtype=np.float32)
+    xs = np.arange(len(recent_bars), dtype=np.float32)
+    slope = float(np.polyfit(xs, mids, 1)[0])
+    # Negative slope in image y means price moving upward (smaller y = higher on chart)
+    norm_slope = (-slope / max(rh, 1)) * 100.0
+
     trend_score = 0.0
-    volatility = "Normal"
+    if norm_slope > 0.25:
+        trend = "Bullish Momentum"
+        trend_score = min(norm_slope * 18.0, 14.0)
+    elif norm_slope < -0.25:
+        trend = "Bearish Momentum"
+        trend_score = max(norm_slope * 18.0, -14.0)
+    else:
+        trend = "Sideways / Choppy"
+
+    heights = np.array([b["h"] for b in bars], dtype=np.float32)
+    avg_h = float(np.mean(heights))
+    last_bar = bars[-1]
+    last_h = float(last_bar["h"])
+
+    if last_h > avg_h * 2.4:
+        volatility = "High Spike (Caution)"
+    elif avg_h < rh * 0.02:
+        volatility = "Low / Tight Range"
+    else:
+        volatility = "Normal"
+
     patterns = []
-
-    if bar_count >= 3:
-        mids = np.array([b["mid"] for b in bars], dtype=np.float32)
-        xs = np.arange(bar_count, dtype=np.float32)
-        slope = float(np.polyfit(xs, mids, 1)[0])
-        norm_slope = (-slope / max(rh, 1)) * 100.0
-
-        if norm_slope > 0.12:
-            trend = "Bullish Uptrend"
-            trend_score = min(norm_slope * 32.0, 22.0)
-        elif norm_slope < -0.12:
-            trend = "Bearish Downtrend"
-            trend_score = max(norm_slope * 32.0, -22.0)
-        else:
-            trend = "Ranging / Sideways"
-
-        heights = np.array([b["h"] for b in bars], dtype=np.float32)
-        avg_h = float(np.mean(heights))
-        last_h = float(heights[-1])
-        if last_h > avg_h * 2.25:
-            volatility = "High Spike (Exhaustion Risk)"
-        elif avg_h < rh * 0.025:
-            volatility = "Low / Tight Range"
-        else:
-            volatility = "Balanced / Tradable"
-
-        b1, b2, b3 = bars[-3], bars[-2], bars[-1]
+    if len(recent_bars) >= 3:
+        b1, b2, b3 = recent_bars[-3], recent_bars[-2], recent_bars[-1]
         if b2["color"] == "bear" and b3["color"] == "bull" and b3["h"] > b2["h"] * 1.15:
             patterns.append("Bullish Engulfing")
         if b2["color"] == "bull" and b3["color"] == "bear" and b3["h"] > b2["h"] * 1.15:
             patterns.append("Bearish Engulfing")
         if b1["color"] == b2["color"] == b3["color"] == "bull":
-            patterns.append("Three Bullish Soldiers")
+            patterns.append("3 Green Candles")
         if b1["color"] == b2["color"] == b3["color"] == "bear":
-            patterns.append("Three Bearish Crows")
-        if b3["h"] < avg_h * 0.40:
-            patterns.append("Doji / Indecision Bar")
+            patterns.append("3 Red Candles")
+        if last_h < avg_h * 0.38:
+            patterns.append("Small / Indecision Bar")
 
-    bullish_score = 0.40 * bull_ratio + 0.40 * rec_bull + (50.0 + trend_score) * 0.20
-    bearish_score = 0.40 * bear_ratio + 0.40 * rec_bear + (50.0 - trend_score) * 0.20
+    bullish_score = 0.70 * rec_bull + 0.30 * (50.0 + trend_score)
+    bearish_score = 0.70 * rec_bear + 0.30 * (50.0 - trend_score)
 
     if "Bullish Engulfing" in patterns:
-        bullish_score += 7.5
-    if "Bearish Engulfing" in patterns:
-        bearish_score += 7.5
-    if "Three Bullish Soldiers" in patterns:
         bullish_score += 5.0
-    if "Three Bearish Crows" in patterns:
+    if "Bearish Engulfing" in patterns:
         bearish_score += 5.0
+    if "3 Green Candles" in patterns:
+        bullish_score += 4.0
+    if "3 Red Candles" in patterns:
+        bearish_score += 4.0
 
-    if "High Spike" in volatility:
-        bullish_score *= 0.90
-        bearish_score *= 0.90
+    # Dampen aggressive signals on spikes or sideways chop
+    if "High Spike" in volatility or "Sideways" in trend:
+        bullish_score = 0.5 * bullish_score + 0.5 * 50.0
+        bearish_score = 0.5 * bearish_score + 0.5 * 50.0
 
     total_score = max(bullish_score + bearish_score, 1.0)
     bull_pct = round((bullish_score / total_score) * 100.0, 1)
     bear_pct = round((bearish_score / total_score) * 100.0, 1)
     edge = abs(bull_pct - bear_pct)
 
-    if total_px < 40 or bar_count < 2:
-        signal = "WAIT / NO TRADE (UNCLEAR CHART)"
-        signal_type = "wait"
-        confidence = 50.0
-    elif edge < 4.5:
-        signal = "WAIT / LOW EDGE (DO NOT FORCE)"
+    # Require clear directional edge to avoid flip-flop signals
+    if edge < 10.0 or "Small / Indecision Bar" in patterns:
+        signal = "WAIT / NO CLEAR SETUP"
         signal_type = "wait"
         confidence = round(50.0 + edge, 1)
     elif bull_pct > bear_pct:
         signal = "BUY (CALL)"
         signal_type = "buy"
-        confidence = round(min(55.0 + edge * 1.15, 92.0), 1)
+        confidence = round(min(56.0 + edge * 1.1, 88.0), 1)
     else:
         signal = "SELL (PUT)"
         signal_type = "sell"
-        confidence = round(min(55.0 + edge * 1.15, 92.0), 1)
+        confidence = round(min(56.0 + edge * 1.1, 88.0), 1)
 
     return {
         "signal": signal,
@@ -394,8 +411,8 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
         "confidence": confidence,
         "bullish_score": bull_pct,
         "bearish_score": bear_pct,
-        "rec_bull": round(rec_bull, 1),
-        "rec_bear": round(rec_bear, 1),
+        "rec_bull": rec_bull,
+        "rec_bear": rec_bear,
         "trend": trend,
         "volatility": volatility,
         "bar_count": bar_count,
