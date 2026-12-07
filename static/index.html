@@ -9,6 +9,7 @@
     :root {
       --neon: #39ff14;
       --neon-soft: #9eff8c;
+      --neon-deep: #0b2414;
       --bg-dark: #030705;
       --panel-bg: rgba(8, 18, 13, 0.90);
       --danger: #ff4d4d;
@@ -58,7 +59,7 @@
       z-index: 2;
       max-width: 820px;
       margin: 0 auto;
-      padding: 18px 14px 36px 14px;
+      padding: 18px 14px 104px 14px;
     }
 
     .hidden { display: none !important; }
@@ -90,11 +91,20 @@
       50% { opacity: 0.2; }
     }
 
+    @keyframes pageEnter {
+      from { opacity: 0; transform: translateY(10px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .page-view {
+      animation: pageEnter 0.24s ease-out;
+    }
+
     .hero-card {
       background: linear-gradient(160deg, rgba(7, 18, 12, 0.95), rgba(3, 9, 6, 0.98));
       border: 1.5px solid var(--neon);
       border-radius: 18px;
-      padding: 26px 20px;
+      padding: 24px 18px;
       text-align: center;
       position: relative;
       overflow: hidden;
@@ -143,8 +153,8 @@
 
     .radar-stage {
       position: relative;
-      width: 154px;
-      height: 154px;
+      width: 150px;
+      height: 150px;
       margin: 6px auto 14px auto;
       display: flex;
       align-items: center;
@@ -170,8 +180,8 @@
     .logo-core {
       position: relative;
       z-index: 2;
-      width: 116px;
-      height: 116px;
+      width: 112px;
+      height: 112px;
       border-radius: 50%;
       overflow: hidden;
       border: 2px solid var(--neon);
@@ -190,7 +200,7 @@
 
     h1 {
       color: var(--neon);
-      font-size: 30px;
+      font-size: 28px;
       letter-spacing: 1.5px;
       text-shadow: 0 0 14px rgba(57, 255, 20, 0.38);
       margin-bottom: 6px;
@@ -198,8 +208,8 @@
 
     .subtitle {
       color: var(--neon-soft);
-      font-size: 12.5px;
-      letter-spacing: 1.6px;
+      font-size: 12px;
+      letter-spacing: 1.5px;
     }
 
     .input-group {
@@ -234,31 +244,53 @@
       box-shadow: 0 0 14px rgba(57, 255, 20, 0.35);
     }
 
-    .cyber-btn {
+    /* 3D Tactile Buttons */
+    .btn-3d {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
       width: 100%;
-      padding: 14px 16px;
+      padding: 13px 16px;
       border-radius: 12px;
-      background: linear-gradient(180deg, #133621 0%, #08180e 100%);
+      background: linear-gradient(180deg, #1a472c 0%, #0b2414 100%);
       color: var(--neon);
       border: 1.5px solid var(--neon);
-      font-size: 14px;
+      border-bottom: 4px solid #06170c;
+      font-size: 13.5px;
       font-weight: bold;
-      letter-spacing: 1.2px;
+      letter-spacing: 1px;
       cursor: pointer;
-      box-shadow: 0 0 14px rgba(57, 255, 20, 0.22);
-      transition: all 0.2s ease;
+      transform: translateY(0);
+      box-shadow: 0 7px 16px rgba(0, 0, 0, 0.55), 0 0 14px rgba(57, 255, 20, 0.22);
+      transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease, color 0.15s ease;
     }
 
-    .cyber-btn:hover {
-      background: #1b4f30;
+    .btn-3d:hover {
+      background: linear-gradient(180deg, #225c39 0%, #0f301b 100%);
       color: #ffffff;
-      box-shadow: 0 0 24px rgba(57, 255, 20, 0.48);
+      box-shadow: 0 9px 20px rgba(0, 0, 0, 0.65), 0 0 22px rgba(57, 255, 20, 0.42);
     }
 
-    .cyber-btn.active-mode {
-      background: rgba(57, 255, 20, 0.22);
+    .btn-3d:active {
+      transform: translateY(3px);
+      border-bottom-width: 1px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6), 0 0 10px rgba(57, 255, 20, 0.3);
+    }
+
+    .btn-3d.active-mode {
+      background: linear-gradient(180deg, #2b7548 0%, #123a21 100%);
       color: #ffffff;
-      box-shadow: 0 0 22px rgba(57, 255, 20, 0.45);
+      box-shadow: 0 6px 18px rgba(57, 255, 20, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+
+    .btn-3d-sm {
+      padding: 9px 12px;
+      font-size: 12px;
+      border-radius: 10px;
+      border-bottom-width: 3px;
+      width: auto;
     }
 
     .sec-header {
@@ -269,7 +301,7 @@
       border-radius: 0 8px 8px 0;
       color: var(--neon);
       font-weight: bold;
-      font-size: 14px;
+      font-size: 13.5px;
       letter-spacing: 1px;
       display: flex;
       justify-content: space-between;
@@ -299,7 +331,7 @@
       border: 1px solid rgba(57, 255, 20, 0.42);
       border-radius: 12px;
       padding: 13px 14px;
-      box-shadow: inset 0 0 12px rgba(57, 255, 20, 0.06);
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35), inset 0 0 12px rgba(57, 255, 20, 0.06);
     }
 
     .metric-label {
@@ -310,7 +342,7 @@
     }
 
     .metric-val {
-      font-size: 22px;
+      font-size: 21px;
       color: var(--neon);
       font-weight: bold;
       text-shadow: 0 0 10px rgba(57, 255, 20, 0.3);
@@ -351,7 +383,7 @@
       border: 1.5px solid rgba(57, 255, 20, 0.48);
       border-radius: 14px;
       padding: 12px;
-      box-shadow: 0 0 20px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
     }
 
     .qx-top-bar {
@@ -372,7 +404,7 @@
       color: #ffffff;
       padding: 7px 12px;
       border-radius: 8px;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: bold;
     }
 
@@ -380,25 +412,12 @@
       display: flex;
       gap: 8px;
       margin-bottom: 10px;
+      flex-wrap: wrap;
     }
 
     .qx-search {
       flex: 1;
-    }
-
-    .qx-sort-btn {
-      padding: 10px 12px;
-      border-radius: 8px;
-      background: #1b1f29;
-      border: 1px solid var(--qx-border);
-      color: #d1d5db;
-      font-size: 12px;
-      cursor: pointer;
-    }
-
-    .qx-sort-btn:hover {
-      border-color: var(--neon);
-      color: var(--neon);
+      min-width: 170px;
     }
 
     .qx-list {
@@ -497,16 +516,6 @@
     .qx-profit-val {
       color: #e5e7eb;
       font-weight: bold;
-    }
-
-    .live-badge {
-      font-size: 10px;
-      padding: 2px 6px;
-      border-radius: 999px;
-      background: rgba(57, 255, 20, 0.18);
-      border: 1px solid var(--neon);
-      color: var(--neon);
-      margin-left: 6px;
     }
 
     .qx-change {
@@ -638,9 +647,62 @@
       box-shadow: 0 0 26px rgba(255, 170, 0, 0.30);
     }
 
+    /* Bottom 3D Navigation Dock */
+    .dock-3d {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      background: rgba(4, 11, 7, 0.94);
+      backdrop-filter: blur(10px);
+      border-top: 1.5px solid rgba(57, 255, 20, 0.45);
+      padding: 10px 12px;
+      box-shadow: 0 -8px 26px rgba(0, 0, 0, 0.75);
+    }
+
+    .dock-inner {
+      max-width: 820px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .dock-btn {
+      padding: 11px 8px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #132c1d 0%, #07140c 100%);
+      color: var(--neon-soft);
+      border: 1.2px solid rgba(57, 255, 20, 0.45);
+      border-bottom: 4px solid #040d07;
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 0.6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transform: translateY(0);
+      transition: transform 0.12s ease, background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .dock-btn:active {
+      transform: translateY(3px);
+      border-bottom-width: 1px;
+    }
+
+    .dock-btn.is-active {
+      background: linear-gradient(180deg, #24633c 0%, #0e331c 100%);
+      color: #ffffff;
+      border-color: var(--neon);
+      box-shadow: 0 0 18px rgba(57, 255, 20, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
     .footer {
       text-align: center;
-      margin-top: 26px;
+      margin-top: 24px;
       font-size: 12px;
       color: #82a88c;
     }
@@ -650,6 +712,7 @@
   <div class="cyber-grid"></div>
 
   <div class="container">
+    <!-- Auth Screen -->
     <div id="authScreen" class="auth-wrapper">
       <div class="hero-card">
         <div class="laser-line"></div>
@@ -667,131 +730,192 @@
         <div class="input-group">
           <label for="passInput">ENTER ACCESS PASSWORD</label>
           <input type="password" id="passInput" placeholder="••••••••••••" />
-          <button class="cyber-btn" id="unlockBtn">UNLOCK ANALYZER</button>
+          <button class="btn-3d" id="unlockBtn">UNLOCK ANALYZER</button>
           <div id="authError" class="err-banner hidden"></div>
         </div>
       </div>
     </div>
 
+    <!-- Main Multi-Page Workspace -->
     <div id="workspaceScreen" class="hidden">
-      <div class="hero-card">
-        <div class="laser-line"></div>
-        <div class="status-pill"><span class="led"></span><span>SYSTEM ONLINE // QUANT VISION ENGINE ACTIVE</span></div>
-        <div class="radar-stage" style="width:128px;height:128px;">
-          <div class="ring-1"></div>
-          <div class="ring-2"></div>
-          <div class="logo-core" style="width:96px;height:96px;">
-            <img src="/static/tsm_logo.png" onerror="this.style.display='none';this.parentElement.innerHTML='<span style=\'color:#39ff14;font-size:22px;font-weight:bold;\'>TSM</span>';" alt="TSM Logo" />
+
+      <!-- PAGE 1: TERMINAL (First Page After Login) -->
+      <div id="pageTerminal" class="page-view">
+        <div class="hero-card">
+          <div class="laser-line"></div>
+          <div class="status-pill"><span class="led"></span><span>SYSTEM ONLINE // QUANT VISION ENGINE ACTIVE</span></div>
+          <div class="radar-stage" style="width:128px;height:128px;">
+            <div class="ring-1"></div>
+            <div class="ring-2"></div>
+            <div class="logo-core" style="width:96px;height:96px;">
+              <img src="/static/tsm_logo.png" onerror="this.style.display='none';this.parentElement.innerHTML='<span style=\'color:#39ff14;font-size:22px;font-weight:bold;\'>TSM</span>';" alt="TSM Logo" />
+            </div>
           </div>
-        </div>
-        <h1>TSM TRADER 99</h1>
-        <div class="subtitle">UNIVERSAL CHART IMAGE ANALYSIS WORKSPACE</div>
-      </div>
-
-      <div class="sec-header">&gt;_ LIVE TELEMETRY &amp; CANDLE SYNC</div>
-      <div class="grid-3">
-        <div class="metric-card">
-          <div class="metric-label">QUOTEX UTC</div>
-          <div class="metric-val" id="utcClock">--:--:--</div>
-        </div>
-        <div class="metric-card">
-          <div class="metric-label">CANDLE TIMER</div>
-          <div class="metric-val" id="candleTimer">00:--</div>
-        </div>
-        <div class="metric-card">
-          <div class="metric-label">BANGLADESH</div>
-          <div class="metric-val" id="bdClock">--:--:-- --</div>
-        </div>
-      </div>
-
-      <div class="sec-header">&gt;_ SELECT MARKET MODE</div>
-      <div class="grid-2">
-        <button class="cyber-btn active-mode" id="otcBtn">OTC MARKET</button>
-        <button class="cyber-btn" id="realBtn">REAL MARKET</button>
-      </div>
-      <div id="marketStatus" class="info-banner">Selected Workspace: <b>OTC</b> — Official economic news calendar does not drive OTC quotes.</div>
-      <div id="newsBanner" class="warn-banner hidden"></div>
-
-      <div class="sec-header">
-        <span>&gt;_ SELECT TRADE PAIR</span>
-        <span id="pairCountBadge" style="font-size:12px;color:var(--neon-soft);">0 PAIRS</span>
-      </div>
-      <div class="qx-box">
-        <div class="qx-top-bar">
-          <div class="qx-selected-pill">
-            <span>ACTIVE PAIR:</span>
-            <span id="activePairLabel" style="color:var(--neon);">NONE</span>
-          </div>
-          <div id="activeProfitLabel" style="font-size:12px;color:#d1d5db;">1+ min: --% | 5+ min: --%</div>
-        </div>
-        <div class="qx-controls">
-          <input type="text" id="pairSearch" class="qx-search" placeholder="Search currency pair (e.g. USD/BDT, EUR/USD)..." />
-          <button type="button" id="sortProfitBtn" class="qx-sort-btn">Sort: Profit</button>
-        </div>
-        <div id="pairList" class="qx-list"></div>
-      </div>
-
-      <div class="sec-header">&gt;_ UPLOAD CHART SCREENSHOT</div>
-      <div class="upload-zone" id="dropZone">
-        <div style="font-size:16px;color:var(--neon);margin-bottom:6px;">[ CLICK TO UPLOAD CHART SCREENSHOT ]</div>
-        <div style="font-size:12px;color:#9ab8a3;">Supports PNG, JPG, WEBP</div>
-        <input type="file" id="chartInput" accept="image/png,image/jpeg,image/webp" class="hidden" />
-      </div>
-
-      <div id="scanSection" class="hidden">
-        <div class="scan-stage">
-          <img id="chartPreview" src="" alt="Chart Preview" />
-          <div id="scanGrid" class="scan-overlay-grid"></div>
-          <div id="scanBeam" class="scan-beam"></div>
-          <div id="scanBadge" class="scan-hud-tag">SCANNING CHART • 1/5 CANDLES</div>
-        </div>
-        <div id="scanStatusText" style="margin-top:8px;font-size:12.5px;color:var(--neon-soft);">Initializing 5.5s multi-layer vision scan...</div>
-        <div id="progressWrap" class="progress-wrap">
-          <div id="progressBar" class="progress-bar"></div>
-        </div>
-      </div>
-
-      <div id="resultSection" class="hidden">
-        <div id="signalCard" class="signal-card sig-buy">
-          <div style="font-size:12px;letter-spacing:1.4px;margin-bottom:4px;">&gt;_ SIGNAL OUTPUT</div>
-          <h2 id="signalTitle" style="font-size:28px;margin-bottom:6px;">SIGNAL: BUY (CALL)</h2>
-          <div style="font-size:15px;margin-bottom:4px;">Pair: <b id="resPair">-</b> | Workspace: <b id="resMode">OTC</b></div>
-          <div style="font-size:16px;">AI Confidence Score: <b id="resConf">75.0%</b></div>
+          <h1>TSM TRADER 99</h1>
+          <div class="subtitle">UNIVERSAL CHART IMAGE ANALYSIS WORKSPACE</div>
         </div>
 
-        <div class="grid-2" style="margin-top:12px;">
-          <div class="metric-card">
-            <div class="metric-label">BULLISH WEIGHT</div>
-            <div class="metric-val" id="resBull">0%</div>
-          </div>
-          <div class="metric-card">
-            <div class="metric-label">BEARISH WEIGHT</div>
-            <div class="metric-val" id="resBear">0%</div>
-          </div>
-        </div>
-
-        <div class="sec-header">&gt;_ MARKET STRUCTURE &amp; PATTERN DIAGNOSTICS</div>
+        <div class="sec-header">&gt;_ LIVE TELEMETRY &amp; CANDLE SYNC</div>
         <div class="grid-3">
           <div class="metric-card">
-            <div class="metric-label">DETECTED TREND</div>
-            <div class="metric-val" style="font-size:16px;" id="resTrend">-</div>
+            <div class="metric-label">QUOTEX UTC</div>
+            <div class="metric-val" id="utcClock">--:--:--</div>
           </div>
           <div class="metric-card">
-            <div class="metric-label">VOLATILITY STATE</div>
-            <div class="metric-val" style="font-size:16px;" id="resVol">-</div>
+            <div class="metric-label">CANDLE TIMER</div>
+            <div class="metric-val" id="candleTimer">00:--</div>
           </div>
           <div class="metric-card">
-            <div class="metric-label">CANDLE BODIES</div>
-            <div class="metric-val" style="font-size:18px;" id="resBars">0</div>
+            <div class="metric-label">BANGLADESH</div>
+            <div class="metric-val" id="bdClock">--:--:-- --</div>
           </div>
         </div>
 
-        <div id="resPatterns" class="info-banner"></div>
+        <div class="sec-header">&gt;_ CURRENT WORKSPACE SNAPSHOT</div>
+        <div class="metric-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <div>
+              <div class="metric-label">MODE &amp; ACTIVE PAIR</div>
+              <div style="font-size:16px;color:#fff;font-weight:bold;">
+                <span id="termModeBadge" style="color:var(--neon);">OTC</span>
+                &nbsp;|&nbsp;
+                <span id="termPairBadge">NONE</span>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn-3d btn-3d-sm" id="goMarketsBtn">📊 SELECT MARKET</button>
+              <button type="button" class="btn-3d btn-3d-sm" id="goAnalyzeBtn">🎯 ANALYZE NOW</button>
+            </div>
+          </div>
+          <div class="info-banner" style="margin-top:12px;">
+            <b>Rule:</b> Sync entry timing with <b>CANDLE TIMER</b> (<code>00:02</code>–<code>00:00</code>), select your mode &amp; pair in <b>MARKETS</b>, then upload the chart screenshot in <b>ANALYZE</b>.
+          </div>
+        </div>
+      </div>
+
+      <!-- PAGE 2: MARKETS -->
+      <div id="pageMarkets" class="page-view hidden">
+        <div class="sec-header">&gt;_ SELECT MARKET MODE</div>
+        <div class="grid-2">
+          <button type="button" class="btn-3d active-mode" id="otcBtn">OTC MARKET</button>
+          <button type="button" class="btn-3d" id="realBtn">REAL MARKET</button>
+        </div>
+        <div id="marketStatus" class="info-banner">Selected Workspace: <b>OTC</b> — Official economic news calendar does not drive OTC quotes.</div>
+        <div id="newsBanner" class="warn-banner hidden"></div>
+
+        <div class="sec-header">
+          <span>&gt;_ SELECT TRADE PAIR</span>
+          <span id="pairCountBadge" style="font-size:12px;color:var(--neon-soft);">0 PAIRS</span>
+        </div>
+        <div class="qx-box">
+          <div class="qx-top-bar">
+            <div class="qx-selected-pill">
+              <span>ACTIVE PAIR:</span>
+              <span id="activePairLabel" style="color:var(--neon);">NONE</span>
+            </div>
+            <div id="activeProfitLabel" style="font-size:12px;color:#d1d5db;">1+ min: --% | 5+ min: --%</div>
+          </div>
+          <div class="qx-controls">
+            <input type="text" id="pairSearch" class="qx-search" placeholder="Search currency pair (e.g. USD/BDT, EUR/USD)..." />
+            <button type="button" id="favFilterBtn" class="btn-3d btn-3d-sm">★ FAVS</button>
+            <button type="button" id="sortProfitBtn" class="btn-3d btn-3d-sm">Sort: Profit</button>
+          </div>
+          <div id="pairList" class="qx-list"></div>
+
+          <div style="margin-top:12px;display:flex;justify-content:flex-end;">
+            <button type="button" class="btn-3d" id="proceedToAnalyzeBtn">PROCEED TO SCAN CHART →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAGE 3: ANALYZE (SCAN CHART / ANALYZE NOW) -->
+      <div id="pageAnalyze" class="page-view hidden">
+        <div class="sec-header">
+          <span>&gt;_ SCAN CHART / ANALYZE NOW</span>
+          <button type="button" class="btn-3d btn-3d-sm" id="resetScanBtn">↻ NEW SCAN</button>
+        </div>
+
+        <div class="metric-card" style="margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div style="font-size:13px;">
+              Target Mode: <b id="anModeLabel" style="color:var(--neon);">OTC</b>
+              &nbsp;|&nbsp;
+              Selected Pair: <b id="anPairLabel" style="color:#fff;">NONE</b>
+            </div>
+            <button type="button" class="btn-3d btn-3d-sm" id="changePairFromAnalyzeBtn">⇄ CHANGE PAIR</button>
+          </div>
+        </div>
+
+        <div class="upload-zone" id="dropZone">
+          <div style="font-size:16px;color:var(--neon);margin-bottom:6px;">[ CLICK TO UPLOAD CHART SCREENSHOT ]</div>
+          <div style="font-size:12px;color:#9ab8a3;">Supports PNG, JPG, WEBP</div>
+          <input type="file" id="chartInput" accept="image/png,image/jpeg,image/webp" class="hidden" />
+        </div>
+
+        <div id="scanSection" class="hidden">
+          <div class="scan-stage">
+            <img id="chartPreview" src="" alt="Chart Preview" />
+            <div id="scanGrid" class="scan-overlay-grid"></div>
+            <div id="scanBeam" class="scan-beam"></div>
+            <div id="scanBadge" class="scan-hud-tag">SCANNING CHART • 1/5 CANDLES</div>
+          </div>
+          <div id="scanStatusText" style="margin-top:8px;font-size:12.5px;color:var(--neon-soft);">Initializing 5.5s multi-layer vision scan...</div>
+          <div id="progressWrap" class="progress-wrap">
+            <div id="progressBar" class="progress-bar"></div>
+          </div>
+        </div>
+
+        <div id="resultSection" class="hidden">
+          <div id="signalCard" class="signal-card sig-buy">
+            <div style="font-size:12px;letter-spacing:1.4px;margin-bottom:4px;">&gt;_ SIGNAL OUTPUT</div>
+            <h2 id="signalTitle" style="font-size:28px;margin-bottom:6px;">SIGNAL: BUY (CALL)</h2>
+            <div style="font-size:15px;margin-bottom:4px;">Pair: <b id="resPair">-</b> | Workspace: <b id="resMode">OTC</b></div>
+            <div style="font-size:16px;">AI Confidence Score: <b id="resConf">75.0%</b></div>
+          </div>
+
+          <div class="grid-2" style="margin-top:12px;">
+            <div class="metric-card">
+              <div class="metric-label">BULLISH WEIGHT</div>
+              <div class="metric-val" id="resBull">0%</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">BEARISH WEIGHT</div>
+              <div class="metric-val" id="resBear">0%</div>
+            </div>
+          </div>
+
+          <div class="sec-header">&gt;_ MARKET STRUCTURE &amp; PATTERN DIAGNOSTICS</div>
+          <div class="grid-3">
+            <div class="metric-card">
+              <div class="metric-label">DETECTED TREND</div>
+              <div class="metric-val" style="font-size:16px;" id="resTrend">-</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">VOLATILITY STATE</div>
+              <div class="metric-val" style="font-size:16px;" id="resVol">-</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">CANDLE BODIES</div>
+              <div class="metric-val" style="font-size:18px;" id="resBars">0</div>
+            </div>
+          </div>
+
+          <div id="resPatterns" class="info-banner"></div>
+        </div>
       </div>
 
       <div class="footer">TSM TRADER 99 // Private Cyber Chart Analysis Workspace</div>
     </div>
   </div>
+
+  <!-- Bottom 3D Page Switcher -->
+  <nav id="bottomDock" class="dock-3d hidden" aria-label="Primary Navigation">
+    <div class="dock-inner">
+      <button type="button" class="dock-btn is-active" data-page="terminal">⚡ TERMINAL</button>
+      <button type="button" class="dock-btn" data-page="markets">📊 MARKETS</button>
+      <button type="button" class="dock-btn" data-page="analyze">🎯 ANALYZE</button>
+    </div>
+  </nav>
 
   <script>
     let accessKey = "";
@@ -799,7 +923,37 @@
     let currentPairs = [];
     let selectedPairObj = null;
     let sortByProfit = false;
+    let onlyFavs = false;
     let favorites = new Set(JSON.parse(localStorage.getItem("tsm_fav_pairs") || "[]"));
+
+    function switchPage(pageName) {
+      document.getElementById("pageTerminal").classList.toggle("hidden", pageName !== "terminal");
+      document.getElementById("pageMarkets").classList.toggle("hidden", pageName !== "markets");
+      document.getElementById("pageAnalyze").classList.toggle("hidden", pageName !== "analyze");
+
+      document.querySelectorAll(".dock-btn").forEach((btn) => {
+        btn.classList.toggle("is-active", btn.dataset.page === pageName);
+      });
+
+      syncContextBadges();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function syncContextBadges() {
+      const pairText = selectedPairObj ? selectedPairObj.pair : "NONE";
+      document.getElementById("termModeBadge").textContent = marketMode;
+      document.getElementById("termPairBadge").textContent = pairText;
+      document.getElementById("anModeLabel").textContent = marketMode;
+      document.getElementById("anPairLabel").textContent = pairText;
+    }
+
+    document.querySelectorAll(".dock-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchPage(btn.dataset.page));
+    });
+    document.getElementById("goMarketsBtn").addEventListener("click", () => switchPage("markets"));
+    document.getElementById("goAnalyzeBtn").addEventListener("click", () => switchPage("analyze"));
+    document.getElementById("proceedToAnalyzeBtn").addEventListener("click", () => switchPage("analyze"));
+    document.getElementById("changePairFromAnalyzeBtn").addEventListener("click", () => switchPage("markets"));
 
     function updateClocks() {
       const now = new Date();
@@ -831,17 +985,22 @@
       if (!selectedPairObj) {
         document.getElementById("activePairLabel").textContent = "NONE";
         document.getElementById("activeProfitLabel").textContent = "1+ min: --% | 5+ min: --%";
+        syncContextBadges();
         return;
       }
-      const liveTag = selectedPairObj.source === "LIVE_QUOTEX" ? " [LIVE SYNC]" : "";
       document.getElementById("activePairLabel").textContent = selectedPairObj.pair;
       document.getElementById("activeProfitLabel").textContent =
-        `1+ min: ${selectedPairObj.payout_1m}% | 5+ min: ${selectedPairObj.payout_5m}%${liveTag}`;
+        `1+ min: ${selectedPairObj.payout_1m}% | 5+ min: ${selectedPairObj.payout_5m}%`;
+      syncContextBadges();
     }
 
     function renderPairsList() {
       const query = document.getElementById("pairSearch").value.trim().toLowerCase();
-      let list = currentPairs.filter(item => item.pair.toLowerCase().includes(query));
+      let list = currentPairs.filter(item => {
+        const matchText = item.pair.toLowerCase().includes(query);
+        const matchFav = !onlyFavs || favorites.has(item.pair);
+        return matchText && matchFav;
+      });
 
       if (sortByProfit) {
         list = [...list].sort((a, b) => b.payout_1m - a.payout_1m || a.pair.localeCompare(b.pair));
@@ -857,7 +1016,6 @@
         const isFav = favorites.has(item.pair);
         const isUp = item.change_24h >= 0;
         const changeText = `${isUp ? "↑ +" : "↓ "}${item.change_24h.toFixed(2)}%`;
-        const liveBadge = item.source === "LIVE_QUOTEX" ? `<span class="live-badge">LIVE</span>` : "";
 
         const row = document.createElement("div");
         row.className = `qx-row ${isActive ? "active" : ""}`;
@@ -869,7 +1027,7 @@
               <img class="flag-img second" src="${flagUrl(item.flag2)}" alt="${item.flag2}" onerror="this.style.visibility='hidden'" />
             </div>
             <div class="qx-meta">
-              <div class="qx-pair-name">${item.pair}${liveBadge}</div>
+              <div class="qx-pair-name">${item.pair}</div>
               <div class="qx-profit-line">
                 Profit 1+ min <span class="qx-profit-val">${item.payout_1m}%</span>
                 &nbsp;&nbsp;5+ min <span class="qx-profit-val">${item.payout_5m}%</span>
@@ -921,6 +1079,11 @@
     }, 10000);
 
     document.getElementById("pairSearch").addEventListener("input", renderPairsList);
+    document.getElementById("favFilterBtn").addEventListener("click", () => {
+      onlyFavs = !onlyFavs;
+      document.getElementById("favFilterBtn").classList.toggle("active-mode", onlyFavs);
+      renderPairsList();
+    });
     document.getElementById("sortProfitBtn").addEventListener("click", () => {
       sortByProfit = !sortByProfit;
       document.getElementById("sortProfitBtn").textContent = sortByProfit ? "Sort: Profit ↓" : "Sort: Name";
@@ -947,7 +1110,9 @@
         accessKey = data.token;
         document.getElementById("authScreen").classList.add("hidden");
         document.getElementById("workspaceScreen").classList.remove("hidden");
+        document.getElementById("bottomDock").classList.remove("hidden");
         await loadMarkets(marketMode);
+        switchPage("terminal");
       } catch (e) {
         errBox.textContent = "Connection error. Try again.";
         errBox.classList.remove("hidden");
@@ -970,6 +1135,7 @@
       realBtn.classList.remove("active-mode");
       marketStatus.innerHTML = "Selected Workspace: <b>OTC</b> — Official economic news calendar does not drive OTC quotes.";
       newsBanner.classList.add("hidden");
+      syncContextBadges();
       await loadMarkets("OTC");
     });
 
@@ -980,6 +1146,7 @@
       marketStatus.innerHTML = "Selected Workspace: <b>REAL</b> — Checking Forex Factory high-impact news...";
       newsBanner.classList.remove("hidden");
       newsBanner.textContent = "Fetching live economic calendar...";
+      syncContextBadges();
       await loadMarkets("REAL");
 
       try {
@@ -1000,6 +1167,13 @@
     const dropZone = document.getElementById("dropZone");
     const chartInput = document.getElementById("chartInput");
     dropZone.addEventListener("click", () => chartInput.click());
+
+    document.getElementById("resetScanBtn").addEventListener("click", () => {
+      chartInput.value = "";
+      document.getElementById("scanSection").classList.add("hidden");
+      document.getElementById("resultSection").classList.add("hidden");
+      document.getElementById("progressBar").style.width = "0%";
+    });
 
     chartInput.addEventListener("change", async (e) => {
       const file = e.target.files[0];
@@ -1116,4 +1290,4 @@
     });
   </script>
 </body>
-  </html>
+          </html>
