@@ -1284,7 +1284,14 @@
         headers: { "X-Access-Key": accessKey },
         body: formData
       }).then(async (r) => {
-        if (!r.ok) throw new Error("Analysis failed");
+        if (!r.ok) {
+          let errMsg = "Analysis failed";
+          try {
+            const errData = await r.json();
+            if (errData && errData.detail) errMsg = errData.detail;
+          } catch (_) {}
+          throw new Error(errMsg);
+        }
         return r.json();
       });
 
@@ -1360,9 +1367,12 @@
 
         resultSection.classList.remove("hidden");
       } catch (err) {
-        scanStatusText.textContent = "Image processing failed. Please try another screenshot.";
+        scanGrid.classList.add("hidden");
+        scanBeam.classList.add("hidden");
+        progressWrap.classList.add("hidden");
+        scanStatusText.textContent = err.message || "Image processing failed. Please try another screenshot.";
       }
     });
   </script>
 </body>
-                                                          </html>
+          </html>
