@@ -228,33 +228,43 @@ def fetch_high_impact_news() -> Dict:
                 alerts.append(f"[{currency}] {title} ({ev_time})")
                 if len(alerts) >= 4:
                     break
-        return {"ok": True, "items": alerts}
+        return {"ok": True, "items": alerts, "high_risk_today": len(alerts) > 0}
     except Exception:
-        return {"ok": False, "items": []}
+        return {"ok": False, "items": [], "high_risk_today": False}
 
 
 def detect_support_resistance(bars: List[Dict], rh: int) -> Dict:
+    """Human-like auto S/R detection from swing highs/lows and candle levels."""
     if len(bars) < 4:
-        return {"resistance_y": None, "support_y": None, "sr_note": "Auto S/R: Limited bars"}
+        return {
+            "resistance_y": None,
+            "support_y": None,
+            "sr_note": "Auto S/R: Limited bars",
+            "near_resistance": False,
+            "near_support": False,
+        }
 
     tops = [float(b["top"]) for b in bars]
     bots = [float(b["bot"]) for b in bars]
     last_bar = bars[-1]
-    cur_close_y = float(last_bar["top"] if last_bar["color"] == "bull" else last_bar["bot"])
+    cur_y = float(last_bar["top"] if last_bar["color"] == "bull" else last_bar["bot"])
 
-    upper_candidates = [t for t in tops[:-1] if t < cur_close_y - max(rh * 0.015, 4.0)]
-    lower_candidates = [b for b in bots[:-1] if b > cur_close_y + max(rh * 0.015, 4.0)]
+    upper_swings = [t for t in tops[:-1] if t < cur_y - max(rh * 0.015, 4.0)]
+    lower_swings = [b for b in bots[:-1] if b > cur_y + max(rh * 0.015, 4.0)]
 
-    resistance_y = float(min(upper_candidates)) if upper_candidates else float(min(tops))
-    support_y = float(max(lower_candidates)) if lower_candidates else float(max(bots))
+    resistance_y = float(min(upper_swings)) if upper_swings else float(min(tops))
+    support_y = float(max(lower_swings)) if lower_swings else float(max(bots))
 
-    dist_res = abs(cur_close_y - resistance_y)
-    dist_sup = abs(support_y - cur_close_y)
-    near_threshold = max(rh * 0.045, 10.0)
+    dist_res = abs(cur_y - resistance_y)
+    dist_sup = abs(support_y - cur_y)
+    near_px = max(rh * 0.045, 10.0)
 
-    if dist_res <= near_threshold and dist_sup > near_threshold:
+    near_resistance = bool(dist_res <= near_px and dist_sup > near_px)
+    near_support = bool(dist_sup <= near_px and dist_res > near_px)
+
+    if near_resistance:
         sr_note = "Near Auto Resistance (Bearish Rejection Zone)"
-    elif dist_sup <= near_threshold and dist_res > near_threshold:
+    elif near_support:
         sr_note = "Near Auto Support (Bullish Bounce Zone)"
     else:
         sr_note = "Mid-Range Between Auto S/R"
@@ -263,10 +273,13 @@ def detect_support_resistance(bars: List[Dict], rh: int) -> Dict:
         "resistance_y": resistance_y,
         "support_y": support_y,
         "sr_note": sr_note,
+        "near_resistance": near_resistance,
+        "near_support": near_support,
     }
 
 
 def detect_candle_patterns(recent_bars: List[Dict]) -> List[str]:
+    """Recognize key human price-action candle structures & pressure clues."""
     patterns: List[str] = []
     if len(recent_bars) < 2:
         return patterns
@@ -300,6 +313,7 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
         raise ValueError("Invalid or unreadable image file.")
 
     h, w = bgr.shape[:2]
+    # Focus strictly on chart candle zone, avoiding header/promo/trade buttons & axis noise
     y1, y2 = int(h * 0.16), int(h * 0.72)
     x1, x2 = int(w * 0.05), int(w * 0.84)
     roi = bgr[y1:y2, x1:x2]
@@ -308,11 +322,13 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
 
     hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
 
-    green_mask = cv2.inRange(hsv, np.array([35, 50, 45]), np.array([95, 255, 255]))
-    red_mask1 = cv2.inRange(hsv, np.array([0, 60, 45]), np.array([12, 255, 255]))
-    red_mask2 = cv2.inRange(hsv, np.array([165, 60, 45]), np.array([179, 255, 255]))
+    # Pure green & red candle colors (suppressing watermark/UI noise)
+    green_mask = cv2.inRange(hsv, np.array([36, 55, 50]), np.array([94, 255, 255]))
+    red_mask1 = cv2.inRange(hsv, np.array([0, 65, 50]), np.array([11, 255, 255]))
+    red_mask2 = cv2.inRange(hsv, np.array([166, 65, 50]), np.array([179, 255, 255]))
     red_mask = cv2.bitwise_or(red_mask1, red_mask2)
 
+    # Filter out small trade dots & thin horizontal lines
     kernel_body = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 5))
     green_clean = cv2.morphologyEx(green_mask, cv2.MORPH_OPEN, kernel_body)
     red_clean = cv2.morphologyEx(red_mask, cv2.MORPH_OPEN, kernel_body)
@@ -370,7 +386,7 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
             "market_mode": str(market_mode),
         }
 
-    # 1. Trend detection over recent candles
+    # 1. Human-like trend detection across recent swing candles
     trend_bars = bars[-8:] if len(bars) >= 8 else bars
     mids = [float(b["mid"]) for b in trend_bars]
     xs = [float(i) for i in range(len(trend_bars))]
@@ -379,15 +395,15 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
 
     if norm_slope > 0.25:
         trend = "Bullish Uptrend"
-        trend_bias = float(min(norm_slope * 11.0, 18.0))
+        trend_bias = float(min(norm_slope * 10.5, 16.0))
     elif norm_slope < -0.25:
         trend = "Bearish Downtrend"
-        trend_bias = float(max(norm_slope * 11.0, -18.0))
+        trend_bias = float(max(norm_slope * 10.5, -16.0))
     else:
         trend = "Sideways / Choppy"
         trend_bias = 0.0
 
-    # 2. Recent candle pressure (heavier weight on the very last 2 candles)
+    # 2. Recent candle pressure (weighted toward latest candles)
     recent_bars = bars[-4:] if len(bars) >= 4 else bars
     recent_weights = [float(v) for v in np.linspace(1.0, 2.8, len(recent_bars))]
     bull_w = 0.0
@@ -403,7 +419,7 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
     rec_bull = float(round((bull_w / rec_total) * 100.0, 1))
     rec_bear = float(round((bear_w / rec_total) * 100.0, 1))
 
-    # 3. Volatility & last candle pressure check
+    # 3. Volatility & projected next candle size
     heights = [float(b["h"]) for b in bars]
     avg_h = float(sum(heights) / max(len(heights), 1))
     last_bar = bars[-1]
@@ -424,33 +440,35 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
     else:
         next_size = "Normal"
 
-    # 4. Auto Support/Resistance & Candle Patterns
+    # 4. Auto S/R, Candle Patterns & News awareness
     sr_info = detect_support_resistance(bars, rh)
     patterns = detect_candle_patterns(recent_bars)
+    news_info = fetch_high_impact_news()
+    news_tag = "High-Impact News Alert" if news_info.get("high_risk_today") else "News Clear"
 
     bullish_score = float(0.65 * rec_bull + 0.35 * (50.0 + trend_bias))
     bearish_score = float(0.65 * rec_bear + 0.35 * (50.0 - trend_bias))
 
     if "Bullish Engulfing" in patterns or "3 Green Momentum" in patterns:
-        bullish_score += 5.5
+        bullish_score += 5.0
     if "Bearish Engulfing" in patterns or "3 Red Momentum" in patterns:
-        bearish_score += 5.5
-
-    if "Bearish Rejection Zone" in sr_info["sr_note"]:
         bearish_score += 5.0
-    elif "Bullish Bounce Zone" in sr_info["sr_note"]:
+
+    if sr_info["near_resistance"]:
+        bearish_score += 5.0
+    elif sr_info["near_support"]:
         bullish_score += 5.0
 
-    # Human-like price action check: never buy into a large red drop candle, or sell into a large green surge candle
+    # Last candle pressure & conflict guard
     strong_last_bear = last_bar["color"] == "bear" and last_h >= avg_h * 1.15
     strong_last_bull = last_bar["color"] == "bull" and last_h >= avg_h * 1.15
 
     if strong_last_bear:
-        bearish_score += 8.0
-        bullish_score -= 6.0
+        bearish_score += 8.5
+        bullish_score -= 6.5
     elif strong_last_bull:
-        bullish_score += 8.0
-        bearish_score -= 6.0
+        bullish_score += 8.5
+        bearish_score -= 6.5
 
     bullish_score = float(max(bullish_score, 5.0))
     bearish_score = float(max(bearish_score, 5.0))
@@ -460,33 +478,38 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
     bear_pct = float(round((bearish_score / total_score) * 100.0, 1))
     edge = float(abs(bull_pct - bear_pct))
 
-    # Avoid weak/conflicted signals, while giving clear UP/DOWN when pressure aligns
+    # Prevent false high-confidence signals when last candle opposes trend or edge is tight
     conflicted_bear_in_uptrend = (
-        trend == "Bullish Uptrend" and strong_last_bear and bear_pct < 60.0
+        trend == "Bullish Uptrend" and strong_last_bear and bear_pct < 62.0
     )
     conflicted_bull_in_downtrend = (
-        trend == "Bearish Downtrend" and strong_last_bull and bull_pct < 60.0
+        trend == "Bearish Downtrend" and strong_last_bull and bull_pct < 62.0
     )
 
     if edge < 7.5 or conflicted_bear_in_uptrend or conflicted_bull_in_downtrend:
         signal = "WAIT / NO CLEAR SETUP"
         signal_type = "wait"
         next_dir = "WAIT"
-        confidence = float(round(min(54.0 + edge * 0.5, 65.0), 1))
+        confidence = float(round(min(53.0 + edge * 0.4, 62.0), 1))
     elif bull_pct > bear_pct:
         signal = "BUY (CALL)"
         signal_type = "buy"
         next_dir = "UP"
-        confidence = float(round(min(61.0 + edge * 0.65, 90.0), 1))
+        # Calibrated confidence: avoids inflated false-certainty numbers
+        aligned = (trend == "Bullish Uptrend") and (last_bar["color"] == "bull")
+        cap = 84.0 if aligned else 72.0
+        confidence = float(round(min(58.0 + edge * 0.55, cap), 1))
     else:
         signal = "SELL (PUT)"
         signal_type = "sell"
         next_dir = "DOWN"
-        confidence = float(round(min(61.0 + edge * 0.65, 90.0), 1))
+        aligned = (trend == "Bearish Downtrend") and (last_bar["color"] == "bear")
+        cap = 84.0 if aligned else 72.0
+        confidence = float(round(min(58.0 + edge * 0.55, cap), 1))
 
     pattern_summary = ", ".join(patterns) if patterns else "Standard Price Action"
     full_pattern_text = (
-        f"{pattern_summary} | Next Candle: {next_dir} ({next_size}) | {sr_info['sr_note']}"
+        f"{pattern_summary} | Next Candle: {next_dir} ({next_size}) | {sr_info['sr_note']} | {news_tag}"
     )
 
     return {
