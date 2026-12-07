@@ -240,18 +240,23 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
         raise ValueError("Invalid or unreadable image file.")
 
     h, w = bgr.shape[:2]
-    y1, y2 = int(h * 0.08), int(h * 0.88)
-    x1, x2 = int(w * 0.04), int(w * 0.90)
+    # Mobile & desktop chart area (avoids top balance/promo bar and bottom Buy/Sell controls)
+    y1, y2 = int(h * 0.12), int(h * 0.78)
+    x1, x2 = int(w * 0.03), int(w * 0.94)
     roi = bgr[y1:y2, x1:x2]
+    if roi.size == 0:
+        roi = bgr
 
     hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
 
-    green_mask = cv2.inRange(hsv, np.array([35, 50, 45]), np.array([92, 255, 255]))
-    red_mask1 = cv2.inRange(hsv, np.array([0, 55, 45]), np.array([12, 255, 255]))
-    red_mask2 = cv2.inRange(hsv, np.array([165, 55, 45]), np.array([179, 255, 255]))
+    # Broader green & red HSV ranges for Quotex mobile/desktop charts
+    green_mask = cv2.inRange(hsv, np.array([32, 35, 35]), np.array([96, 255, 255]))
+    red_mask1 = cv2.inRange(hsv, np.array([0, 40, 35]), np.array([15, 255, 255]))
+    red_mask2 = cv2.inRange(hsv, np.array([160, 40, 35]), np.array([179, 255, 255]))
     red_mask = cv2.bitwise_or(red_mask1, red_mask2)
 
-    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (2, 3))
+    # Light denoising without wiping out thin mobile candles
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 2))
     green_clean = cv2.morphologyEx(green_mask, cv2.MORPH_OPEN, kernel)
     red_clean = cv2.morphologyEx(red_mask, cv2.MORPH_OPEN, kernel)
 
@@ -263,7 +268,7 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
     bear_ratio = (red_px / total_px) * 100.0
 
     rh, rw = roi.shape[:2]
-    rec_start = int(rw * 0.72)
+    rec_start = int(rw * 0.68)
     rec_green = float(np.count_nonzero(green_clean[:, rec_start:]))
     rec_red = float(np.count_nonzero(red_clean[:, rec_start:]))
     rec_total = max(rec_green + rec_red, 1.0)
@@ -271,11 +276,11 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
     rec_bear = (rec_red / rec_total) * 100.0
 
     combined_mask = cv2.bitwise_or(green_clean, red_clean)
-    cols_active = np.where(np.sum(combined_mask > 0, axis=0) >= 3)[0]
+    cols_active = np.where(np.sum(combined_mask > 0, axis=0) >= 2)[0]
 
     bars = []
     if len(cols_active) > 0:
-        splits = np.where(np.diff(cols_active) > 2)[0] + 1
+        splits = np.where(np.diff(cols_active) > 4)[0] + 1
         segments = np.split(cols_active, splits)
         for seg in segments:
             if len(seg) < 1:
@@ -283,7 +288,7 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
             c_left, c_right = int(seg[0]), int(seg[-1])
             seg_mask = combined_mask[:, c_left : c_right + 1]
             ys = np.where(seg_mask > 0)[0]
-            if len(ys) < 3:
+            if len(ys) < 2:
                 continue
             top_y, bot_y = int(np.min(ys)), int(np.max(ys))
             mid_y = (top_y + bot_y) / 2.0
@@ -308,16 +313,16 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
     volatility = "Normal"
     patterns = []
 
-    if bar_count >= 6:
+    if bar_count >= 3:
         mids = np.array([b["mid"] for b in bars], dtype=np.float32)
         xs = np.arange(bar_count, dtype=np.float32)
         slope = float(np.polyfit(xs, mids, 1)[0])
         norm_slope = (-slope / max(rh, 1)) * 100.0
 
-        if norm_slope > 0.14:
+        if norm_slope > 0.12:
             trend = "Bullish Uptrend"
             trend_score = min(norm_slope * 32.0, 22.0)
-        elif norm_slope < -0.14:
+        elif norm_slope < -0.12:
             trend = "Bearish Downtrend"
             trend_score = max(norm_slope * 32.0, -22.0)
         else:
@@ -328,21 +333,21 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
         last_h = float(heights[-1])
         if last_h > avg_h * 2.25:
             volatility = "High Spike (Exhaustion Risk)"
-        elif avg_h < rh * 0.03:
+        elif avg_h < rh * 0.025:
             volatility = "Low / Tight Range"
         else:
             volatility = "Balanced / Tradable"
 
         b1, b2, b3 = bars[-3], bars[-2], bars[-1]
-        if b2["color"] == "bear" and b3["color"] == "bull" and b3["h"] > b2["h"] * 1.18:
+        if b2["color"] == "bear" and b3["color"] == "bull" and b3["h"] > b2["h"] * 1.15:
             patterns.append("Bullish Engulfing")
-        if b2["color"] == "bull" and b3["color"] == "bear" and b3["h"] > b2["h"] * 1.18:
+        if b2["color"] == "bull" and b3["color"] == "bear" and b3["h"] > b2["h"] * 1.15:
             patterns.append("Bearish Engulfing")
         if b1["color"] == b2["color"] == b3["color"] == "bull":
             patterns.append("Three Bullish Soldiers")
         if b1["color"] == b2["color"] == b3["color"] == "bear":
             patterns.append("Three Bearish Crows")
-        if b3["h"] < avg_h * 0.42:
+        if b3["h"] < avg_h * 0.40:
             patterns.append("Doji / Indecision Bar")
 
     bullish_score = 0.40 * bull_ratio + 0.40 * rec_bull + (50.0 + trend_score) * 0.20
@@ -366,22 +371,22 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
     bear_pct = round((bearish_score / total_score) * 100.0, 1)
     edge = abs(bull_pct - bear_pct)
 
-    if total_px < 120 or bar_count < 4:
+    if total_px < 40 or bar_count < 2:
         signal = "WAIT / NO TRADE (UNCLEAR CHART)"
         signal_type = "wait"
         confidence = 50.0
-    elif edge < 7.0 or "Doji / Indecision Bar" in patterns:
+    elif edge < 4.5:
         signal = "WAIT / LOW EDGE (DO NOT FORCE)"
         signal_type = "wait"
         confidence = round(50.0 + edge, 1)
     elif bull_pct > bear_pct:
         signal = "BUY (CALL)"
         signal_type = "buy"
-        confidence = round(min(54.0 + edge * 1.15, 92.0), 1)
+        confidence = round(min(55.0 + edge * 1.15, 92.0), 1)
     else:
         signal = "SELL (PUT)"
         signal_type = "sell"
-        confidence = round(min(54.0 + edge * 1.15, 92.0), 1)
+        confidence = round(min(55.0 + edge * 1.15, 92.0), 1)
 
     return {
         "signal": signal,
@@ -472,6 +477,7 @@ async def analyze_endpoint(
     file: UploadFile = File(...),
     market_mode: str = Form("OTC"),
     selected_pair: str = Form("N/A"),
+    trade_time: str = Form("1M"),
     x_access_key: Optional[str] = Header(default=None),
 ):
     verify_key(x_access_key)
@@ -487,6 +493,7 @@ async def analyze_endpoint(
     try:
         result = analyze_chart_cv(raw_bytes, market_mode)
         result["selected_pair"] = selected_pair
+        result["trade_time"] = trade_time
         return JSONResponse(content=result)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc))
