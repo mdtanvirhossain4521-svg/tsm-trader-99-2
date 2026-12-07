@@ -244,7 +244,6 @@
       box-shadow: 0 0 14px rgba(57, 255, 20, 0.35);
     }
 
-    /* 3D Tactile Buttons */
     .btn-3d {
       position: relative;
       display: inline-flex;
@@ -291,6 +290,42 @@
       border-radius: 10px;
       border-bottom-width: 3px;
       width: auto;
+    }
+
+    .tf-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 7px;
+    }
+
+    @media (max-width: 640px) {
+      .tf-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .tf-btn-3d {
+      padding: 10px 6px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #152b1e 0%, #08150d 100%);
+      color: var(--neon-soft);
+      border: 1.2px solid rgba(57, 255, 20, 0.45);
+      border-bottom: 3px solid #040c07;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      transform: translateY(0);
+      transition: transform 0.12s ease, background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .tf-btn-3d:active {
+      transform: translateY(2px);
+      border-bottom-width: 1px;
+    }
+
+    .tf-btn-3d.active-tf {
+      background: linear-gradient(180deg, #2b7548 0%, #123a21 100%);
+      color: #ffffff;
+      border-color: var(--neon);
+      box-shadow: 0 0 14px rgba(57, 255, 20, 0.35);
     }
 
     .sec-header {
@@ -647,7 +682,6 @@
       box-shadow: 0 0 26px rgba(255, 170, 0, 0.30);
     }
 
-    /* Bottom 3D Navigation Dock */
     .dock-3d {
       position: fixed;
       left: 0;
@@ -712,7 +746,6 @@
   <div class="cyber-grid"></div>
 
   <div class="container">
-    <!-- Auth Screen -->
     <div id="authScreen" class="auth-wrapper">
       <div class="hero-card">
         <div class="laser-line"></div>
@@ -736,10 +769,9 @@
       </div>
     </div>
 
-    <!-- Main Multi-Page Workspace -->
     <div id="workspaceScreen" class="hidden">
 
-      <!-- PAGE 1: TERMINAL (First Page After Login) -->
+      <!-- PAGE 1: TERMINAL -->
       <div id="pageTerminal" class="page-view">
         <div class="hero-card">
           <div class="laser-line"></div>
@@ -775,11 +807,13 @@
         <div class="metric-card">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
             <div>
-              <div class="metric-label">MODE &amp; ACTIVE PAIR</div>
-              <div style="font-size:16px;color:#fff;font-weight:bold;">
+              <div class="metric-label">MODE, PAIR &amp; TRADE TIME</div>
+              <div style="font-size:15px;color:#fff;font-weight:bold;">
                 <span id="termModeBadge" style="color:var(--neon);">OTC</span>
                 &nbsp;|&nbsp;
                 <span id="termPairBadge">NONE</span>
+                &nbsp;|&nbsp;
+                <span id="termTfBadge" style="color:var(--neon-soft);">1M</span>
               </div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -788,7 +822,7 @@
             </div>
           </div>
           <div class="info-banner" style="margin-top:12px;">
-            <b>Rule:</b> Sync entry timing with <b>CANDLE TIMER</b> (<code>00:02</code>–<code>00:00</code>), select your mode &amp; pair in <b>MARKETS</b>, then upload the chart screenshot in <b>ANALYZE</b>.
+            <b>Rule:</b> Sync entry timing with <b>CANDLE TIMER</b> (<code>00:02</code>–<code>00:00</code>), set your market, pair &amp; <b>Trade Time</b> in <b>MARKETS</b>, then upload the chart screenshot in <b>ANALYZE</b>.
           </div>
         </div>
       </div>
@@ -802,6 +836,22 @@
         </div>
         <div id="marketStatus" class="info-banner">Selected Workspace: <b>OTC</b> — Official economic news calendar does not drive OTC quotes.</div>
         <div id="newsBanner" class="warn-banner hidden"></div>
+
+        <div class="sec-header">
+          <span>&gt;_ SELECT TRADE TIME</span>
+          <span id="activeTfPill" style="font-size:12px;color:var(--neon);">ACTIVE: 1M</span>
+        </div>
+        <div class="metric-card" style="padding:11px;">
+          <div class="tf-grid" id="tfButtons">
+            <button type="button" class="tf-btn-3d active-tf" data-tf="1M">1M</button>
+            <button type="button" class="tf-btn-3d" data-tf="5M">5M</button>
+            <button type="button" class="tf-btn-3d" data-tf="10M">10M</button>
+            <button type="button" class="tf-btn-3d" data-tf="15M">15M</button>
+            <button type="button" class="tf-btn-3d" data-tf="30M">30M</button>
+            <button type="button" class="tf-btn-3d" data-tf="1H">1H</button>
+            <button type="button" class="tf-btn-3d" data-tf="2H">2H</button>
+          </div>
+        </div>
 
         <div class="sec-header">
           <span>&gt;_ SELECT TRADE PAIR</span>
@@ -828,7 +878,7 @@
         </div>
       </div>
 
-      <!-- PAGE 3: ANALYZE (SCAN CHART / ANALYZE NOW) -->
+      <!-- PAGE 3: ANALYZE -->
       <div id="pageAnalyze" class="page-view hidden">
         <div class="sec-header">
           <span>&gt;_ SCAN CHART / ANALYZE NOW</span>
@@ -838,11 +888,13 @@
         <div class="metric-card" style="margin-bottom:12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
             <div style="font-size:13px;">
-              Target Mode: <b id="anModeLabel" style="color:var(--neon);">OTC</b>
+              Mode: <b id="anModeLabel" style="color:var(--neon);">OTC</b>
               &nbsp;|&nbsp;
-              Selected Pair: <b id="anPairLabel" style="color:#fff;">NONE</b>
+              Pair: <b id="anPairLabel" style="color:#fff;">NONE</b>
+              &nbsp;|&nbsp;
+              Time: <b id="anTfLabel" style="color:var(--neon-soft);">1M</b>
             </div>
-            <button type="button" class="btn-3d btn-3d-sm" id="changePairFromAnalyzeBtn">⇄ CHANGE PAIR</button>
+            <button type="button" class="btn-3d btn-3d-sm" id="changePairFromAnalyzeBtn">⇄ MARKET &amp; TIME</button>
           </div>
         </div>
 
@@ -869,7 +921,9 @@
           <div id="signalCard" class="signal-card sig-buy">
             <div style="font-size:12px;letter-spacing:1.4px;margin-bottom:4px;">&gt;_ SIGNAL OUTPUT</div>
             <h2 id="signalTitle" style="font-size:28px;margin-bottom:6px;">SIGNAL: BUY (CALL)</h2>
-            <div style="font-size:15px;margin-bottom:4px;">Pair: <b id="resPair">-</b> | Workspace: <b id="resMode">OTC</b></div>
+            <div style="font-size:14.5px;margin-bottom:4px;">
+              Pair: <b id="resPair">-</b> | Workspace: <b id="resMode">OTC</b> | Time: <b id="resTf">1M</b>
+            </div>
             <div style="font-size:16px;">AI Confidence Score: <b id="resConf">75.0%</b></div>
           </div>
 
@@ -908,7 +962,6 @@
     </div>
   </div>
 
-  <!-- Bottom 3D Page Switcher -->
   <nav id="bottomDock" class="dock-3d hidden" aria-label="Primary Navigation">
     <div class="dock-inner">
       <button type="button" class="dock-btn is-active" data-page="terminal">⚡ TERMINAL</button>
@@ -920,11 +973,28 @@
   <script>
     let accessKey = "";
     let marketMode = "OTC";
+    let tradeTime = localStorage.getItem("tsm_trade_time") || "1M";
     let currentPairs = [];
     let selectedPairObj = null;
     let sortByProfit = false;
     let onlyFavs = false;
     let favorites = new Set(JSON.parse(localStorage.getItem("tsm_fav_pairs") || "[]"));
+
+    function applyTradeTimeUI() {
+      document.querySelectorAll(".tf-btn-3d").forEach((btn) => {
+        btn.classList.toggle("active-tf", btn.dataset.tf === tradeTime);
+      });
+      document.getElementById("activeTfPill").textContent = `ACTIVE: ${tradeTime}`;
+      syncContextBadges();
+    }
+
+    document.querySelectorAll(".tf-btn-3d").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        tradeTime = btn.dataset.tf;
+        localStorage.setItem("tsm_trade_time", tradeTime);
+        applyTradeTimeUI();
+      });
+    });
 
     function switchPage(pageName) {
       document.getElementById("pageTerminal").classList.toggle("hidden", pageName !== "terminal");
@@ -943,8 +1013,10 @@
       const pairText = selectedPairObj ? selectedPairObj.pair : "NONE";
       document.getElementById("termModeBadge").textContent = marketMode;
       document.getElementById("termPairBadge").textContent = pairText;
+      document.getElementById("termTfBadge").textContent = tradeTime;
       document.getElementById("anModeLabel").textContent = marketMode;
       document.getElementById("anPairLabel").textContent = pairText;
+      document.getElementById("anTfLabel").textContent = tradeTime;
     }
 
     document.querySelectorAll(".dock-btn").forEach((btn) => {
@@ -1108,6 +1180,7 @@
         }
         const data = await res.json();
         accessKey = data.token;
+        applyTradeTimeUI();
         document.getElementById("authScreen").classList.add("hidden");
         document.getElementById("workspaceScreen").classList.remove("hidden");
         document.getElementById("bottomDock").classList.remove("hidden");
@@ -1204,6 +1277,7 @@
       formData.append("file", file);
       formData.append("market_mode", marketMode);
       formData.append("selected_pair", selectedPairObj ? selectedPairObj.pair : "N/A");
+      formData.append("trade_time", tradeTime);
 
       const apiPromise = fetch("/api/analyze", {
         method: "POST",
@@ -1275,6 +1349,7 @@
         sigTitle.textContent = `SIGNAL: ${res.signal}`;
         document.getElementById("resPair").textContent = res.selected_pair || "-";
         document.getElementById("resMode").textContent = res.market_mode;
+        document.getElementById("resTf").textContent = res.trade_time || tradeTime;
         document.getElementById("resConf").textContent = `${res.confidence}%`;
         document.getElementById("resBull").textContent = `${res.bullish_score}%`;
         document.getElementById("resBear").textContent = `${res.bearish_score}%`;
@@ -1290,4 +1365,4 @@
     });
   </script>
 </body>
-          </html>
+                                                          </html>
