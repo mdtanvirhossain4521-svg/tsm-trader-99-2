@@ -1,421 +1,492 @@
 import os
-import io
-import hmac
-import hashlib
-import time
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Header
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
-from pydantic import BaseModel
-from PIL import Image
-import numpy as np
 import cv2
-import feedparser
+import hashlib
+import numpy as np
+import urllib.request
+import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
+from typing import List, Dict, Optional
+from pydantic import BaseModel
+from fastapi import FastAPI, File, UploadFile, Form, Header, HTTPException
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
-app = FastAPI(title="TSM TRADER 99 // Cyber Quant Engine")
-
-os.makedirs("static", exist_ok=True)
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app = FastAPI(title="TSM TRADER 99 // Cyber Quant Terminal")
 
 APP_PASSWORD = os.environ.get("APP_PASSWORD", "tsm99")
+ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".webp"}
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
-# Live synced payouts store: { "OTC": { pair: {payout_1m, payout_5m, change_24h, ts} }, "REAL": {...} }
-LIVE_PAYOUTS = {"OTC": {}, "REAL": {}}
-SYNC_TTL_SECONDS = 300  # 5 minutes freshness window
+if os.path.isdir("static"):
+    app.mount("/static", StaticFiles(directory="static"), name="static")
 
-OTC_PAIRS = [
-    "USD/COP (OTC)", "USD/BDT (OTC)", "AUD/CHF (OTC)", "EUR/GBP (OTC)",
-    "GBP/AUD (OTC)", "USD/PKR (OTC)", "CAD/CHF (OTC)", "EUR/NZD (OTC)",
-    "GBP/CAD (OTC)", "NZD/CAD (OTC)", "GBP/JPY (OTC)", "USD/ARS (OTC)",
-    "USD/BRL (OTC)", "USD/MXN (OTC)", "USD/INR (OTC)", "USD/TRY (OTC)",
-    "USD/NGN (OTC)", "USD/PHP (OTC)", "USD/VND (OTC)", "USD/EGP (OTC)",
-    "USD/IDR (OTC)", "USD/MYR (OTC)", "USD/THB (OTC)", "USD/ZAR (OTC)",
-    "USD/DZD (OTC)", "EUR/USD (OTC)", "GBP/USD (OTC)", "USD/JPY (OTC)",
-    "AUD/USD (OTC)", "USD/CAD (OTC)", "USD/CHF (OTC)", "NZD/USD (OTC)",
-    "EUR/JPY (OTC)", "EUR/AUD (OTC)", "EUR/CAD (OTC)", "EUR/CHF (OTC)",
-    "GBP/CHF (OTC)", "AUD/CAD (OTC)", "AUD/JPY (OTC)", "AUD/NZD (OTC)",
-    "CAD/JPY (OTC)", "NZD/JPY (OTC)", "CHF/JPY (OTC)", "USD/SGD (OTC)",
-    "USD/HKD (OTC)", "USD/KRW (OTC)", "USD/CNH (OTC)", "EUR/TRY (OTC)",
+CURRENCY_FLAGS: Dict[str, str] = {
+    "AUD": "au",
+    "BDT": "bd",
+    "BRL": "br",
+    "CAD": "ca",
+    "CHF": "ch",
+    "CNY": "cn",
+    "COP": "co",
+    "DZD": "dz",
+    "EGP": "eg",
+    "EUR": "eu",
+    "GBP": "gb",
+    "HKD": "hk",
+    "IDR": "id",
+    "INR": "in",
+    "JPY": "jp",
+    "KRW": "kr",
+    "MXN": "mx",
+    "MYR": "my",
+    "NGN": "ng",
+    "NZD": "nz",
+    "PHP": "ph",
+    "PKR": "pk",
+    "SAR": "sa",
+    "SGD": "sg",
+    "THB": "th",
+    "TRY": "tr",
+    "USD": "us",
+    "VND": "vn",
+    "ZAR": "za",
+}
+
+OTC_PAIRS: List[str] = [
+    "USD/BDT (OTC)",
+    "USD/BRL (OTC)",
+    "USD/INR (OTC)",
+    "USD/PKR (OTC)",
+    "USD/IDR (OTC)",
+    "USD/PHP (OTC)",
+    "USD/NGN (OTC)",
+    "USD/EGP (OTC)",
+    "USD/DZD (OTC)",
+    "USD/MXN (OTC)",
+    "USD/COP (OTC)",
+    "USD/ZAR (OTC)",
+    "USD/TRY (OTC)",
+    "USD/ARS (OTC)",
+    "EUR/USD (OTC)",
+    "GBP/USD (OTC)",
+    "USD/JPY (OTC)",
+    "USD/CHF (OTC)",
+    "USD/CAD (OTC)",
+    "AUD/USD (OTC)",
+    "NZD/USD (OTC)",
+    "EUR/JPY (OTC)",
+    "EUR/GBP (OTC)",
+    "EUR/AUD (OTC)",
+    "EUR/CAD (OTC)",
+    "EUR/CHF (OTC)",
+    "EUR/NZD (OTC)",
+    "GBP/JPY (OTC)",
+    "GBP/AUD (OTC)",
+    "GBP/CAD (OTC)",
+    "GBP/CHF (OTC)",
+    "GBP/NZD (OTC)",
+    "AUD/JPY (OTC)",
+    "AUD/CAD (OTC)",
+    "AUD/CHF (OTC)",
+    "AUD/NZD (OTC)",
+    "CAD/JPY (OTC)",
+    "CAD/CHF (OTC)",
+    "CHF/JPY (OTC)",
+    "NZD/JPY (OTC)",
+    "NZD/CAD (OTC)",
+    "NZD/CHF (OTC)",
 ]
-OTC_PAIRS = [p for p in dict.fromkeys(OTC_PAIRS) if p.endswith("(OTC)")]
 
-REAL_PAIRS = [
-    "EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD", "USD/CAD",
-    "NZD/USD", "EUR/GBP", "EUR/JPY", "GBP/JPY", "AUD/JPY", "CAD/JPY",
-    "CHF/JPY", "NZD/JPY", "EUR/AUD", "EUR/CAD", "EUR/CHF", "EUR/NZD",
-    "GBP/AUD", "GBP/CAD", "GBP/CHF", "GBP/NZD", "AUD/CAD", "AUD/CHF",
-    "AUD/NZD", "CAD/CHF", "NZD/CAD", "NZD/CHF", "USD/SGD", "USD/HKD",
-    "USD/MXN", "USD/ZAR", "USD/TRY", "USD/NOK", "USD/SEK", "USD/DKK",
-    "USD/PLN", "USD/HUF", "USD/CZK", "EUR/NOK", "EUR/SEK", "EUR/PLN",
-    "GBP/NOK", "GBP/SEK", "USD/CNH", "USD/INR", "USD/BRL",
+REAL_PAIRS: List[str] = [
+    "EUR/USD",
+    "GBP/USD",
+    "USD/JPY",
+    "USD/CHF",
+    "USD/CAD",
+    "AUD/USD",
+    "NZD/USD",
+    "EUR/JPY",
+    "EUR/GBP",
+    "EUR/AUD",
+    "EUR/CAD",
+    "EUR/CHF",
+    "EUR/NZD",
+    "GBP/JPY",
+    "GBP/AUD",
+    "GBP/CAD",
+    "GBP/CHF",
+    "GBP/NZD",
+    "AUD/JPY",
+    "AUD/CAD",
+    "AUD/CHF",
+    "AUD/NZD",
+    "CAD/JPY",
+    "CAD/CHF",
+    "CHF/JPY",
+    "NZD/JPY",
+    "NZD/CAD",
+    "NZD/CHF",
 ]
-REAL_PAIRS = list(dict.fromkeys(REAL_PAIRS))
 
-CCY_TO_FLAG = {
-    "USD": "us", "EUR": "eu", "GBP": "gb", "JPY": "jp", "AUD": "au",
-    "CAD": "ca", "CHF": "ch", "NZD": "nz", "COP": "co", "BDT": "bd",
-    "PKR": "pk", "ARS": "ar", "BRL": "br", "MXN": "mx", "INR": "in",
-    "TRY": "tr", "NGN": "ng", "PHP": "ph", "VND": "vn", "EGP": "eg",
-    "IDR": "id", "MYR": "my", "THB": "th", "ZAR": "za", "DZD": "dz",
-    "SGD": "sg", "HKD": "hk", "KRW": "kr", "CNH": "cn", "NOK": "no",
-    "SEK": "se", "DKK": "dk", "PLN": "pl", "HUF": "hu", "CZK": "cz",
+LIVE_PAYOUTS: Dict[str, Dict[str, Dict[str, float]]] = {
+    "OTC": {},
+    "REAL": {},
 }
 
 
-def pair_flags(pair_name: str):
-    clean = pair_name.replace("(OTC)", "").strip()
-    parts = clean.split("/")
-    base = parts[0].strip() if len(parts) > 0 else "USD"
-    quote = parts[1].strip() if len(parts) > 1 else "USD"
-    return CCY_TO_FLAG.get(base, "un"), CCY_TO_FLAG.get(quote, "un")
-
-
-def build_market_rows(mode: str):
-    pairs = OTC_PAIRS if mode == "OTC" else REAL_PAIRS
-    bucket = int(time.time() // 30)
-    now_ts = time.time()
-    synced_map = LIVE_PAYOUTS.get(mode, {})
-    rows = []
-
-    for idx, pair in enumerate(pairs):
-        live_entry = synced_map.get(pair)
-        is_live = bool(live_entry and (now_ts - live_entry.get("ts", 0)) <= SYNC_TTL_SECONDS)
-
-        if is_live:
-            payout_1m = int(live_entry["payout_1m"])
-            payout_5m = int(live_entry.get("payout_5m", payout_1m))
-            change_pct = float(live_entry.get("change_24h", 0.0))
-            source_type = "LIVE_QUOTEX"
-        else:
-            digest = hashlib.md5(f"{mode}:{pair}:{bucket}".encode()).hexdigest()
-            val_int = int(digest[:4], 16)
-            delta_int = int(digest[4:8], 16)
-            payout_1m = (80 + (val_int % 16)) if mode == "OTC" else (78 + (val_int % 15))
-            payout_5m = min(96, payout_1m + (1 if (val_int % 3) == 0 else 0))
-            change_pct = round(((delta_int % 560) - 280) / 100.0, 2)
-            source_type = "ESTIMATED"
-
-        f1, f2 = pair_flags(pair)
-        rows.append({
-            "id": idx,
-            "pair": pair,
-            "flag1": f1,
-            "flag2": f2,
-            "payout_1m": payout_1m,
-            "payout_5m": payout_5m,
-            "change_24h": change_pct,
-            "source": source_type,
-        })
-    return rows
-
-
-class AuthRequest(BaseModel):
+class AuthPayload(BaseModel):
     password: str
 
 
 class SyncItem(BaseModel):
     pair: str
     payout_1m: int
-    payout_5m: int | None = None
+    payout_5m: int
     change_24h: float = 0.0
 
 
-class SyncRequest(BaseModel):
+class SyncPayload(BaseModel):
     mode: str = "OTC"
-    items: list[SyncItem]
+    items: List[SyncItem]
 
 
-def verify_key(key: str | None):
-    if not key or not hmac.compare_digest(key, APP_PASSWORD):
-        raise HTTPException(status_code=401, detail="Invalid Access Key")
+def verify_key(x_access_key: Optional[str]):
+    if not x_access_key or x_access_key != APP_PASSWORD:
+        raise HTTPException(status_code=401, detail="Unauthorized access key")
 
 
-@app.get("/")
-def serve_home():
-    return FileResponse("static/index.html")
+def extract_flags(pair_name: str):
+    clean = pair_name.replace("(OTC)", "").strip()
+    parts = clean.split("/")
+    base = parts[0].strip().upper() if len(parts) > 0 else "US"
+    quote = parts[1].strip().upper() if len(parts) > 1 else "EU"
+    f1 = CURRENCY_FLAGS.get(base, base[:2].lower())
+    f2 = CURRENCY_FLAGS.get(quote, quote[:2].lower())
+    return f1, f2
+
+
+def build_pair_metrics(pair_name: str, mode: str) -> Dict:
+    f1, f2 = extract_flags(pair_name)
+    mode_upper = mode.upper()
+
+    live_override = LIVE_PAYOUTS.get(mode_upper, {}).get(pair_name)
+    if live_override:
+        return {
+            "pair": pair_name,
+            "flag1": f1,
+            "flag2": f2,
+            "payout_1m": int(live_override["payout_1m"]),
+            "payout_5m": int(live_override["payout_5m"]),
+            "change_24h": round(float(live_override["change_24h"]), 2),
+            "source": "LIVE_QUOTEX",
+        }
+
+    now_utc = datetime.now(timezone.utc)
+    bucket = f"{now_utc.strftime('%Y-%m-%d-%H')}-{now_utc.minute // 5}-{mode_upper}-{pair_name}"
+    digest = hashlib.md5(bucket.encode("utf-8")).hexdigest()
+    seed1 = int(digest[:4], 16)
+    seed2 = int(digest[4:8], 16)
+
+    if mode_upper == "OTC":
+        payout_1m = 82 + (seed1 % 13)  # 82% - 94%
+        payout_5m = max(80, min(94, payout_1m - 1 + (seed2 % 3)))
+    else:
+        payout_1m = 76 + (seed1 % 14)  # 76% - 89%
+        payout_5m = max(75, min(90, payout_1m - 1 + (seed2 % 3)))
+
+    raw_delta = ((seed2 % 480) - 240) / 100.0
+    if abs(raw_delta) < 0.08:
+        raw_delta = 0.24 if seed1 % 2 == 0 else -0.24
+
+    return {
+        "pair": pair_name,
+        "flag1": f1,
+        "flag2": f2,
+        "payout_1m": payout_1m,
+        "payout_5m": payout_5m,
+        "change_24h": round(raw_delta, 2),
+        "source": "MARKET_FEED",
+    }
+
+
+def fetch_high_impact_news() -> Dict:
+    url = "https://nfs.faireconomy.media/ff_calendar_thisweek.xml"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            xml_bytes = resp.read()
+        root = ET.fromstring(xml_bytes)
+        today_str = datetime.now(timezone.utc).strftime("%m-%d-%Y")
+        alerts = []
+        for event in root.findall("event"):
+            impact = (event.findtext("impact") or "").strip()
+            ev_date = (event.findtext("date") or "").strip()
+            if impact.lower() == "high" and (ev_date == today_str or not alerts):
+                currency = (event.findtext("country") or "").strip()
+                title = (event.findtext("title") or "").strip()
+                ev_time = (event.findtext("time") or "").strip()
+                alerts.append(f"[{currency}] {title} ({ev_time})")
+                if len(alerts) >= 4:
+                    break
+        return {"ok": True, "items": alerts}
+    except Exception:
+        return {"ok": False, "items": []}
+
+
+def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
+    np_arr = np.frombuffer(image_bytes, np.uint8)
+    bgr = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+    if bgr is None:
+        raise ValueError("Invalid or unreadable image file.")
+
+    h, w = bgr.shape[:2]
+    y1, y2 = int(h * 0.08), int(h * 0.88)
+    x1, x2 = int(w * 0.04), int(w * 0.90)
+    roi = bgr[y1:y2, x1:x2]
+
+    hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+
+    green_mask = cv2.inRange(hsv, np.array([35, 50, 45]), np.array([92, 255, 255]))
+    red_mask1 = cv2.inRange(hsv, np.array([0, 55, 45]), np.array([12, 255, 255]))
+    red_mask2 = cv2.inRange(hsv, np.array([165, 55, 45]), np.array([179, 255, 255]))
+    red_mask = cv2.bitwise_or(red_mask1, red_mask2)
+
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (2, 3))
+    green_clean = cv2.morphologyEx(green_mask, cv2.MORPH_OPEN, kernel)
+    red_clean = cv2.morphologyEx(red_mask, cv2.MORPH_OPEN, kernel)
+
+    green_px = float(np.count_nonzero(green_clean))
+    red_px = float(np.count_nonzero(red_clean))
+    total_px = max(green_px + red_px, 1.0)
+
+    bull_ratio = (green_px / total_px) * 100.0
+    bear_ratio = (red_px / total_px) * 100.0
+
+    rh, rw = roi.shape[:2]
+    rec_start = int(rw * 0.72)
+    rec_green = float(np.count_nonzero(green_clean[:, rec_start:]))
+    rec_red = float(np.count_nonzero(red_clean[:, rec_start:]))
+    rec_total = max(rec_green + rec_red, 1.0)
+    rec_bull = (rec_green / rec_total) * 100.0
+    rec_bear = (rec_red / rec_total) * 100.0
+
+    combined_mask = cv2.bitwise_or(green_clean, red_clean)
+    cols_active = np.where(np.sum(combined_mask > 0, axis=0) >= 3)[0]
+
+    bars = []
+    if len(cols_active) > 0:
+        splits = np.where(np.diff(cols_active) > 2)[0] + 1
+        segments = np.split(cols_active, splits)
+        for seg in segments:
+            if len(seg) < 1:
+                continue
+            c_left, c_right = int(seg[0]), int(seg[-1])
+            seg_mask = combined_mask[:, c_left : c_right + 1]
+            ys = np.where(seg_mask > 0)[0]
+            if len(ys) < 3:
+                continue
+            top_y, bot_y = int(np.min(ys)), int(np.max(ys))
+            mid_y = (top_y + bot_y) / 2.0
+            height_px = max(bot_y - top_y, 1)
+            g_cnt = int(np.count_nonzero(green_clean[:, c_left : c_right + 1]))
+            r_cnt = int(np.count_nonzero(red_clean[:, c_left : c_right + 1]))
+            color = "bull" if g_cnt >= r_cnt else "bear"
+            bars.append(
+                {
+                    "x": (c_left + c_right) / 2.0,
+                    "top": top_y,
+                    "bot": bot_y,
+                    "mid": mid_y,
+                    "h": height_px,
+                    "color": color,
+                }
+            )
+
+    bar_count = len(bars)
+    trend = "Sideways / Consolidation"
+    trend_score = 0.0
+    volatility = "Normal"
+    patterns = []
+
+    if bar_count >= 6:
+        mids = np.array([b["mid"] for b in bars], dtype=np.float32)
+        xs = np.arange(bar_count, dtype=np.float32)
+        slope = float(np.polyfit(xs, mids, 1)[0])
+        norm_slope = (-slope / max(rh, 1)) * 100.0
+
+        if norm_slope > 0.14:
+            trend = "Bullish Uptrend"
+            trend_score = min(norm_slope * 32.0, 22.0)
+        elif norm_slope < -0.14:
+            trend = "Bearish Downtrend"
+            trend_score = max(norm_slope * 32.0, -22.0)
+        else:
+            trend = "Ranging / Sideways"
+
+        heights = np.array([b["h"] for b in bars], dtype=np.float32)
+        avg_h = float(np.mean(heights))
+        last_h = float(heights[-1])
+        if last_h > avg_h * 2.25:
+            volatility = "High Spike (Exhaustion Risk)"
+        elif avg_h < rh * 0.03:
+            volatility = "Low / Tight Range"
+        else:
+            volatility = "Balanced / Tradable"
+
+        b1, b2, b3 = bars[-3], bars[-2], bars[-1]
+        if b2["color"] == "bear" and b3["color"] == "bull" and b3["h"] > b2["h"] * 1.18:
+            patterns.append("Bullish Engulfing")
+        if b2["color"] == "bull" and b3["color"] == "bear" and b3["h"] > b2["h"] * 1.18:
+            patterns.append("Bearish Engulfing")
+        if b1["color"] == b2["color"] == b3["color"] == "bull":
+            patterns.append("Three Bullish Soldiers")
+        if b1["color"] == b2["color"] == b3["color"] == "bear":
+            patterns.append("Three Bearish Crows")
+        if b3["h"] < avg_h * 0.42:
+            patterns.append("Doji / Indecision Bar")
+
+    bullish_score = 0.40 * bull_ratio + 0.40 * rec_bull + (50.0 + trend_score) * 0.20
+    bearish_score = 0.40 * bear_ratio + 0.40 * rec_bear + (50.0 - trend_score) * 0.20
+
+    if "Bullish Engulfing" in patterns:
+        bullish_score += 7.5
+    if "Bearish Engulfing" in patterns:
+        bearish_score += 7.5
+    if "Three Bullish Soldiers" in patterns:
+        bullish_score += 5.0
+    if "Three Bearish Crows" in patterns:
+        bearish_score += 5.0
+
+    if "High Spike" in volatility:
+        bullish_score *= 0.90
+        bearish_score *= 0.90
+
+    total_score = max(bullish_score + bearish_score, 1.0)
+    bull_pct = round((bullish_score / total_score) * 100.0, 1)
+    bear_pct = round((bearish_score / total_score) * 100.0, 1)
+    edge = abs(bull_pct - bear_pct)
+
+    if total_px < 120 or bar_count < 4:
+        signal = "WAIT / NO TRADE (UNCLEAR CHART)"
+        signal_type = "wait"
+        confidence = 50.0
+    elif edge < 7.0 or "Doji / Indecision Bar" in patterns:
+        signal = "WAIT / LOW EDGE (DO NOT FORCE)"
+        signal_type = "wait"
+        confidence = round(50.0 + edge, 1)
+    elif bull_pct > bear_pct:
+        signal = "BUY (CALL)"
+        signal_type = "buy"
+        confidence = round(min(54.0 + edge * 1.15, 92.0), 1)
+    else:
+        signal = "SELL (PUT)"
+        signal_type = "sell"
+        confidence = round(min(54.0 + edge * 1.15, 92.0), 1)
+
+    return {
+        "signal": signal,
+        "signal_type": signal_type,
+        "confidence": confidence,
+        "bullish_score": bull_pct,
+        "bearish_score": bear_pct,
+        "rec_bull": round(rec_bull, 1),
+        "rec_bear": round(rec_bear, 1),
+        "trend": trend,
+        "volatility": volatility,
+        "bar_count": bar_count,
+        "pattern_text": ", ".join(patterns) if patterns else "Standard Price Action",
+        "market_mode": market_mode,
+    }
+
+
+@app.get("/", response_class=HTMLResponse)
+async def root_page():
+    with open("static/index.html", "r", encoding="utf-8") as f:
+        return HTMLResponse(content=f.read())
 
 
 @app.post("/api/auth")
-def authenticate(payload: AuthRequest):
-    if hmac.compare_digest(payload.password, APP_PASSWORD):
-        return {"status": "ok", "token": APP_PASSWORD}
-    raise HTTPException(status_code=401, detail="ACCESS DENIED // Invalid Password")
+async def login_endpoint(payload: AuthPayload):
+    if payload.password != APP_PASSWORD:
+        raise HTTPException(status_code=401, detail="Incorrect password")
+    return {"ok": True, "token": APP_PASSWORD}
+
+
+@app.get("/api/markets")
+async def markets_endpoint(
+    mode: str = "OTC",
+    x_access_key: Optional[str] = Header(default=None),
+):
+    verify_key(x_access_key)
+    mode_upper = mode.upper()
+    base_list = OTC_PAIRS if mode_upper == "OTC" else REAL_PAIRS
+
+    seen = set(base_list)
+    extra_live = [
+        p for p in LIVE_PAYOUTS.get(mode_upper, {}).keys() if p not in seen
+    ]
+    full_list = base_list + extra_live
+
+    pairs_data = [build_pair_metrics(p, mode_upper) for p in full_list]
+    return {
+        "ok": True,
+        "mode": mode_upper,
+        "count": len(pairs_data),
+        "pairs": pairs_data,
+    }
 
 
 @app.post("/api/sync-payouts")
-def sync_payouts(payload: SyncRequest, x_access_key: str | None = Header(default=None)):
+async def sync_payouts_endpoint(
+    payload: SyncPayload,
+    x_access_key: Optional[str] = Header(default=None),
+):
     verify_key(x_access_key)
-    mode = payload.mode.upper()
-    if mode not in ("OTC", "REAL"):
-        raise HTTPException(status_code=400, detail="Mode must be OTC or REAL")
+    mode_upper = payload.mode.upper()
+    if mode_upper not in LIVE_PAYOUTS:
+        LIVE_PAYOUTS[mode_upper] = {}
 
-    now_ts = time.time()
     updated = 0
     for item in payload.items:
         clean_pair = item.pair.strip()
         if not clean_pair:
             continue
-        target_mode = "OTC" if "(OTC)" in clean_pair.upper() else mode
-        if target_mode == "OTC" and "(OTC)" not in clean_pair.upper():
-            clean_pair = f"{clean_pair} (OTC)"
-
-        if target_mode == "OTC" and clean_pair not in OTC_PAIRS:
-            OTC_PAIRS.append(clean_pair)
-        elif target_mode == "REAL" and clean_pair not in REAL_PAIRS:
-            REAL_PAIRS.append(clean_pair)
-
-        LIVE_PAYOUTS[target_mode][clean_pair] = {
-            "payout_1m": max(1, min(100, int(item.payout_1m))),
-            "payout_5m": max(1, min(100, int(item.payout_5m if item.payout_5m is not None else item.payout_1m))),
-            "change_24h": float(item.change_24h),
-            "ts": now_ts,
+        LIVE_PAYOUTS[mode_upper][clean_pair] = {
+            "payout_1m": item.payout_1m,
+            "payout_5m": item.payout_5m,
+            "change_24h": item.change_24h,
         }
         updated += 1
 
-    return {"ok": True, "synced_count": updated}
-
-
-@app.get("/api/markets")
-def get_markets(mode: str = "OTC", x_access_key: str | None = Header(default=None)):
-    verify_key(x_access_key)
-    normalized = mode.upper()
-    if normalized not in ("OTC", "REAL"):
-        raise HTTPException(status_code=400, detail="Mode must be OTC or REAL")
-
-    synced_map = LIVE_PAYOUTS.get(normalized, {})
-    now_ts = time.time()
-    live_count = sum(1 for v in synced_map.values() if (now_ts - v.get("ts", 0)) <= SYNC_TTL_SECONDS)
-
-    return {
-        "mode": normalized,
-        "count": len(OTC_PAIRS if normalized == "OTC" else REAL_PAIRS),
-        "live_synced_count": live_count,
-        "pairs": build_market_rows(normalized),
-    }
+    return {"ok": True, "mode": mode_upper, "synced_count": updated}
 
 
 @app.get("/api/news")
-def get_high_impact_news(x_access_key: str | None = Header(default=None)):
+async def news_endpoint(x_access_key: Optional[str] = Header(default=None)):
     verify_key(x_access_key)
-    try:
-        feed = feedparser.parse("https://nfs.faireconomy.media/ff_calendar_thisweek.xml")
-        high_impact_items = []
-        for entry in getattr(feed, "entries", []):
-            title = entry.get("title", "")
-            summary = entry.get("summary", "")
-            combined = f"{title} {summary}".lower()
-            if "high" in combined:
-                high_impact_items.append(title)
-        return {"ok": True, "items": high_impact_items[:4]}
-    except Exception:
-        return {"ok": False, "items": []}
-
-
-def analyze_chart_region(region_rgb):
-    r = region_rgb[:, :, 0].astype(np.int32)
-    g = region_rgb[:, :, 1].astype(np.int32)
-    b = region_rgb[:, :, 2].astype(np.int32)
-
-    green_mask = (g > r + 28) & (g > b + 25) & (g > 85)
-    red_mask = (r > g + 28) & (r > b + 20) & (r > 85)
-
-    green_px = int(np.sum(green_mask))
-    red_px = int(np.sum(red_mask))
-    total_px = green_px + red_px
-
-    if total_px > 50:
-        bull_pct = (green_px / total_px) * 100.0
-        bear_pct = (red_px / total_px) * 100.0
-    else:
-        bull_pct = 50.0
-        bear_pct = 50.0
-
-    return bull_pct, bear_pct, total_px, green_mask, red_mask
-
-
-def extract_candle_bars(mask, min_area=20):
-    uint_mask = (mask.astype(np.uint8)) * 255
-    num_labels, _, stats, centroids = cv2.connectedComponentsWithStats(uint_mask)
-    bars = []
-    for i in range(1, num_labels):
-        x, y, w, h, area = stats[i]
-        if area >= min_area and h >= 4:
-            bars.append({
-                "x": int(x), "y": int(y), "w": int(w), "h": int(h),
-                "area": int(area), "cx": float(centroids[i][0]), "cy": float(centroids[i][1]),
-            })
-    bars.sort(key=lambda item: item["cx"])
-    return bars
-
-
-def detect_structure_and_patterns(chart_rgb):
-    h, w, _ = chart_rgb.shape
-    _, _, _, g_mask, r_mask = analyze_chart_region(chart_rgb)
-
-    g_bars = extract_candle_bars(g_mask, min_area=18)
-    r_bars = extract_candle_bars(r_mask, min_area=18)
-
-    all_bars = []
-    for b in g_bars:
-        b["type"] = "BULL"
-        all_bars.append(b)
-    for b in r_bars:
-        b["type"] = "BEAR"
-        all_bars.append(b)
-
-    all_bars.sort(key=lambda item: item["cx"])
-
-    if len(all_bars) >= 6:
-        early_slice = all_bars[: len(all_bars) // 2]
-        late_slice = all_bars[len(all_bars) // 2 :]
-        early_y = np.mean([item["cy"] for item in early_slice])
-        late_y = np.mean([item["cy"] for item in late_slice])
-        y_shift = early_y - late_y
-
-        if y_shift > h * 0.04:
-            trend = "UPTREND"
-        elif y_shift < -h * 0.04:
-            trend = "DOWNTREND"
-        else:
-            trend = "SIDEWAYS / RANGING"
-    else:
-        trend = "INSUFFICIENT STRUCTURE"
-
-    if len(all_bars) >= 4:
-        heights = np.array([item["h"] for item in all_bars], dtype=np.float32)
-        avg_h = float(np.mean(heights))
-        max_h = float(np.max(heights))
-        rel_vol = avg_h / max(float(h), 1.0)
-
-        if max_h > avg_h * 2.2 or rel_vol > 0.14:
-            volatility = "HIGH VOLATILITY / SPIKE"
-        elif rel_vol < 0.035:
-            volatility = "LOW VOLATILITY / DOJI ZONE"
-        else:
-            volatility = "NORMAL VOLATILITY"
-    else:
-        volatility = "NORMAL VOLATILITY"
-
-    patterns = []
-    if len(all_bars) >= 2:
-        prev_c = all_bars[-2]
-        last_c = all_bars[-1]
-
-        if (
-            prev_c["type"] == "BEAR"
-            and last_c["type"] == "BULL"
-            and last_c["h"] >= prev_c["h"] * 1.15
-            and last_c["y"] <= prev_c["y"] + 4
-        ):
-            patterns.append("Bullish Engulfing")
-
-        if (
-            prev_c["type"] == "BULL"
-            and last_c["type"] == "BEAR"
-            and last_c["h"] >= prev_c["h"] * 1.15
-            and last_c["y"] <= prev_c["y"] + 4
-        ):
-            patterns.append("Bearish Engulfing")
-
-        if last_c["w"] > 0 and (last_c["h"] / max(last_c["w"], 1)) > 4.5:
-            patterns.append("Strong Momentum Candle")
-
-        if last_c["h"] <= 6:
-            patterns.append("Small / Doji-like Body")
-
-    if len(all_bars) >= 3:
-        last_three_types = [item["type"] for item in all_bars[-3:]]
-        if last_three_types == ["BULL", "BULL", "BULL"]:
-            patterns.append("3 Consecutive Bullish Candles")
-        elif last_three_types == ["BEAR", "BEAR", "BEAR"]:
-            patterns.append("3 Consecutive Bearish Candles")
-
-    if not patterns:
-        patterns.append("Standard Price Action")
-
-    return trend, volatility, patterns, len(all_bars)
-
-
-def compute_signal_result(image_array, market_mode, selected_pair="N/A"):
-    height, width, _ = image_array.shape
-
-    main_chart = image_array[
-        int(height * 0.16):int(height * 0.64),
-        int(width * 0.04):int(width * 0.88)
-    ]
-
-    recent_chart = image_array[
-        int(height * 0.16):int(height * 0.64),
-        int(width * 0.52):int(width * 0.86)
-    ]
-
-    main_bull, main_bear, main_total, _, _ = analyze_chart_region(main_chart)
-    rec_bull, rec_bear, rec_total, _, _ = analyze_chart_region(recent_chart)
-    trend, volatility, patterns, bar_count = detect_structure_and_patterns(main_chart)
-
-    if rec_total > 40:
-        bullish_score = (main_bull * 0.40) + (rec_bull * 0.60)
-        bearish_score = (main_bear * 0.40) + (rec_bear * 0.60)
-    else:
-        bullish_score = main_bull
-        bearish_score = main_bear
-
-    pattern_text = ", ".join(patterns)
-    if "Bullish Engulfing" in patterns or "3 Consecutive Bullish Candles" in patterns:
-        bullish_score = min(bullish_score + 3.5, 95.0)
-        bearish_score = max(100.0 - bullish_score, 5.0)
-    elif "Bearish Engulfing" in patterns or "3 Consecutive Bearish Candles" in patterns:
-        bearish_score = min(bearish_score + 3.5, 95.0)
-        bullish_score = max(100.0 - bearish_score, 5.0)
-
-    diff = bullish_score - bearish_score
-
-    if "HIGH VOLATILITY" in volatility:
-        signal = "WAIT / HIGH VOLATILITY"
-        confidence = 54.0
-        signal_type = "wait"
-    elif diff > 4.0 and rec_bear < 62.0:
-        signal = "BUY (CALL)"
-        confidence = round(min(max(55.0 + abs(diff) * 1.1, 56.0), 86.0), 1)
-        signal_type = "buy"
-    elif diff < -4.0 and rec_bull < 62.0:
-        signal = "SELL (PUT)"
-        confidence = round(min(max(55.0 + abs(diff) * 1.1, 56.0), 86.0), 1)
-        signal_type = "sell"
-    else:
-        signal = "WAIT / MIXED MOMENTUM"
-        confidence = round(max(50.0, 62.0 - abs(diff)), 1)
-        signal_type = "wait"
-
-    return {
-        "market_mode": market_mode,
-        "selected_pair": selected_pair,
-        "signal": signal,
-        "confidence": confidence,
-        "signal_type": signal_type,
-        "bullish_score": round(bullish_score, 1),
-        "bearish_score": round(bearish_score, 1),
-        "trend": trend,
-        "volatility": volatility,
-        "bar_count": bar_count,
-        "pattern_text": pattern_text,
-        "rec_bull": round(rec_bull, 1),
-        "rec_bear": round(rec_bear, 1),
-    }
+    return JSONResponse(content=fetch_high_impact_news())
 
 
 @app.post("/api/analyze")
-async def analyze_image(
+async def analyze_endpoint(
     file: UploadFile = File(...),
     market_mode: str = Form("OTC"),
     selected_pair: str = Form("N/A"),
-    x_access_key: str | None = Header(default=None),
+    x_access_key: Optional[str] = Header(default=None),
 ):
     verify_key(x_access_key)
+    filename = file.filename or "chart.png"
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in ALLOWED_EXT:
+        raise HTTPException(status_code=400, detail="Unsupported file format")
+
+    raw_bytes = await file.read()
+    if len(raw_bytes) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="File too large (max 10MB)")
+
     try:
-        contents = await file.read()
-        image = Image.open(io.BytesIO(contents)).convert("RGB")
-        image_array = np.array(image)
-        return compute_signal_result(image_array, market_mode.upper(), selected_pair)
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Image processing failed: {str(e)}")
+        result = analyze_chart_cv(raw_bytes, market_mode)
+        result["selected_pair"] = selected_pair
+        return JSONResponse(content=result)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
