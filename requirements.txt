@@ -5,3 +5,4 @@ pillow==11.0.0
 numpy==2.1.3
 opencv-python-headless==4.10.0.84
 feedparser==6.0.11
+pytesseract==0.3.13
