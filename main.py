@@ -6,11 +6,18 @@ import numpy as np
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
-from typing import List, Dict, Optional
+from typing import List, Dict, Optional, Tuple
 from pydantic import BaseModel
 from fastapi import FastAPI, File, UploadFile, Form, Header, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+
+try:
+    import pytesseract
+    HAS_TESSERACT = True
+except Exception:
+    pytesseract = None
+    HAS_TESSERACT = False
 
 app = FastAPI(title="TSM TRADER 99 // Cyber Quant Terminal")
 
@@ -22,117 +29,37 @@ if os.path.isdir("static"):
     app.mount("/static", StaticFiles(directory="static"), name="static")
 
 CURRENCY_FLAGS: Dict[str, str] = {
-    "AUD": "au",
-    "BDT": "bd",
-    "BRL": "br",
-    "CAD": "ca",
-    "CHF": "ch",
-    "CNY": "cn",
-    "COP": "co",
-    "DZD": "dz",
-    "EGP": "eg",
-    "EUR": "eu",
-    "GBP": "gb",
-    "HKD": "hk",
-    "IDR": "id",
-    "INR": "in",
-    "JPY": "jp",
-    "KRW": "kr",
-    "MXN": "mx",
-    "MYR": "my",
-    "NGN": "ng",
-    "NZD": "nz",
-    "PHP": "ph",
-    "PKR": "pk",
-    "SAR": "sa",
-    "SGD": "sg",
-    "THB": "th",
-    "TRY": "tr",
-    "USD": "us",
-    "VND": "vn",
-    "ZAR": "za",
+    "AUD": "au", "BDT": "bd", "BRL": "br", "CAD": "ca", "CHF": "ch",
+    "CNY": "cn", "COP": "co", "DZD": "dz", "EGP": "eg", "EUR": "eu",
+    "GBP": "gb", "HKD": "hk", "IDR": "id", "INR": "in", "JPY": "jp",
+    "KRW": "kr", "MXN": "mx", "MYR": "my", "NGN": "ng", "NZD": "nz",
+    "PHP": "ph", "PKR": "pk", "SAR": "sa", "SGD": "sg", "THB": "th",
+    "TRY": "tr", "USD": "us", "VND": "vn", "ZAR": "za",
 }
 
 OTC_PAIRS: List[str] = [
-    "USD/BDT (OTC)",
-    "USD/BRL (OTC)",
-    "USD/INR (OTC)",
-    "USD/PKR (OTC)",
-    "USD/IDR (OTC)",
-    "USD/PHP (OTC)",
-    "USD/NGN (OTC)",
-    "USD/EGP (OTC)",
-    "USD/DZD (OTC)",
-    "USD/MXN (OTC)",
-    "USD/COP (OTC)",
-    "USD/ZAR (OTC)",
-    "USD/TRY (OTC)",
-    "USD/ARS (OTC)",
-    "EUR/USD (OTC)",
-    "GBP/USD (OTC)",
-    "USD/JPY (OTC)",
-    "USD/CHF (OTC)",
-    "USD/CAD (OTC)",
-    "AUD/USD (OTC)",
-    "NZD/USD (OTC)",
-    "EUR/JPY (OTC)",
-    "EUR/GBP (OTC)",
-    "EUR/AUD (OTC)",
-    "EUR/CAD (OTC)",
-    "EUR/CHF (OTC)",
-    "EUR/NZD (OTC)",
-    "GBP/JPY (OTC)",
-    "GBP/AUD (OTC)",
-    "GBP/CAD (OTC)",
-    "GBP/CHF (OTC)",
-    "GBP/NZD (OTC)",
-    "AUD/JPY (OTC)",
-    "AUD/CAD (OTC)",
-    "AUD/CHF (OTC)",
-    "AUD/NZD (OTC)",
-    "CAD/JPY (OTC)",
-    "CAD/CHF (OTC)",
-    "CHF/JPY (OTC)",
-    "NZD/JPY (OTC)",
-    "NZD/CAD (OTC)",
-    "NZD/CHF (OTC)",
+    "USD/BDT (OTC)", "USD/BRL (OTC)", "USD/INR (OTC)", "USD/PKR (OTC)",
+    "USD/IDR (OTC)", "USD/PHP (OTC)", "USD/NGN (OTC)", "USD/EGP (OTC)",
+    "USD/DZD (OTC)", "USD/MXN (OTC)", "USD/COP (OTC)", "USD/ZAR (OTC)",
+    "USD/TRY (OTC)", "USD/ARS (OTC)", "EUR/USD (OTC)", "GBP/USD (OTC)",
+    "USD/JPY (OTC)", "USD/CHF (OTC)", "USD/CAD (OTC)", "AUD/USD (OTC)",
+    "NZD/USD (OTC)", "EUR/JPY (OTC)", "EUR/GBP (OTC)", "EUR/AUD (OTC)",
+    "EUR/CAD (OTC)", "EUR/CHF (OTC)", "EUR/NZD (OTC)", "GBP/JPY (OTC)",
+    "GBP/AUD (OTC)", "GBP/CAD (OTC)", "GBP/CHF (OTC)", "GBP/NZD (OTC)",
+    "AUD/JPY (OTC)", "AUD/CAD (OTC)", "AUD/CHF (OTC)", "AUD/NZD (OTC)",
+    "CAD/JPY (OTC)", "CAD/CHF (OTC)", "CHF/JPY (OTC)", "NZD/JPY (OTC)",
+    "NZD/CAD (OTC)", "NZD/CHF (OTC)",
 ]
 
 REAL_PAIRS: List[str] = [
-    "EUR/USD",
-    "GBP/USD",
-    "USD/JPY",
-    "USD/CHF",
-    "USD/CAD",
-    "AUD/USD",
-    "NZD/USD",
-    "EUR/JPY",
-    "EUR/GBP",
-    "EUR/AUD",
-    "EUR/CAD",
-    "EUR/CHF",
-    "EUR/NZD",
-    "GBP/JPY",
-    "GBP/AUD",
-    "GBP/CAD",
-    "GBP/CHF",
-    "GBP/NZD",
-    "AUD/JPY",
-    "AUD/CAD",
-    "AUD/CHF",
-    "AUD/NZD",
-    "CAD/JPY",
-    "CAD/CHF",
-    "CHF/JPY",
-    "NZD/JPY",
-    "NZD/CAD",
-    "NZD/CHF",
+    "EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "USD/CAD", "AUD/USD",
+    "NZD/USD", "EUR/JPY", "EUR/GBP", "EUR/AUD", "EUR/CAD", "EUR/CHF",
+    "EUR/NZD", "GBP/JPY", "GBP/AUD", "GBP/CAD", "GBP/CHF", "GBP/NZD",
+    "AUD/JPY", "AUD/CAD", "AUD/CHF", "AUD/NZD", "CAD/JPY", "CAD/CHF",
+    "CHF/JPY", "NZD/JPY", "NZD/CAD", "NZD/CHF",
 ]
 
-LIVE_PAYOUTS: Dict[str, Dict[str, Dict[str, float]]] = {
-    "OTC": {},
-    "REAL": {},
-}
+LIVE_PAYOUTS: Dict[str, Dict[str, Dict[str, float]]] = {"OTC": {}, "REAL": {}}
 
 
 class AuthPayload(BaseModel):
@@ -234,15 +161,84 @@ def fetch_high_impact_news() -> Dict:
         return {"ok": False, "items": [], "high_risk_today": False}
 
 
+def normalize_pair_token(raw: str) -> Tuple[str, bool]:
+    upper = re.sub(r"\s+", " ", str(raw or "").upper()).strip()
+    is_otc = "OTC" in upper
+    m = re.search(r"\b([A-Z]{3})\s*[/\- ]\s*([A-Z]{3})\b", upper)
+    if m:
+        return f"{m.group(1)}/{m.group(2)}", is_otc
+    compact = re.sub(r"[^A-Z]", "", upper.replace("OTC", ""))
+    if len(compact) >= 6:
+        return f"{compact[:3]}/{compact[3:6]}", is_otc
+    return "", is_otc
+
+
+def verify_chart_pair_match(bgr: np.ndarray, selected_pair: str, market_mode: str) -> Dict:
+    if not selected_pair or selected_pair.strip().upper() in ("", "N/A", "NONE"):
+        return {
+            "matched": False,
+            "detected_pair": "NONE SELECTED",
+            "reason": "No market pair selected in system.",
+        }
+
+    exp_pair, exp_otc = normalize_pair_token(selected_pair)
+    if not exp_pair:
+        return {
+            "matched": False,
+            "detected_pair": "INVALID SELECTION",
+            "reason": f"Could not parse selected pair '{selected_pair}'.",
+        }
+
+    if not HAS_TESSERACT or pytesseract is None:
+        return {
+            "matched": True,
+            "detected_pair": selected_pair,
+            "reason": "OCR engine not installed; proceeding with selected pair.",
+        }
+
+    h, w = bgr.shape[:2]
+    header_roi = bgr[0 : max(int(h * 0.18), 40), 0 : max(int(w * 0.55), 80)]
+    gray = cv2.cvtColor(header_roi, cv2.COLOR_BGR2GRAY)
+    upscaled = cv2.resize(gray, None, fx=2.0, fy=2.0, interpolation=cv2.INTER_CUBIC)
+    _, thresh = cv2.threshold(upscaled, 140, 255, cv2.THRESH_BINARY)
+
+    try:
+        ocr_text = pytesseract.image_to_string(thresh, config="--psm 6")
+    except Exception:
+        ocr_text = ""
+
+    det_pair, det_otc = normalize_pair_token(ocr_text)
+    if not det_pair:
+        return {
+            "matched": False,
+            "detected_pair": "UNREADABLE ON CHART",
+            "reason": f"Expected '{selected_pair}' on chart, but could not verify matching pair on screenshot.",
+        }
+
+    mode_expects_otc = exp_otc or ("OTC" in str(market_mode).upper())
+    if det_pair != exp_pair or (mode_expects_otc != det_otc):
+        det_label = f"{det_pair} (OTC)" if det_otc else det_pair
+        return {
+            "matched": False,
+            "detected_pair": det_label,
+            "reason": f"Pair mismatch: System has '{selected_pair}', Chart shows '{det_label}'.",
+        }
+
+    matched_label = f"{det_pair} (OTC)" if det_otc else det_pair
+    return {
+        "matched": True,
+        "detected_pair": matched_label,
+        "reason": f"Verified match: '{matched_label}'",
+    }
+
+
 def detect_right_price_axis_badge(bgr: np.ndarray, y1: int, y2: int) -> Dict:
-    """Detect the active blue/highlighted current price badge on the right side price scale."""
     h, w = bgr.shape[:2]
     axis_roi = bgr[y1:y2, int(w * 0.82) : w]
     if axis_roi.size == 0:
         return {"live_price_y": None, "price_zone": "Unknown"}
 
     hsv_axis = cv2.cvtColor(axis_roi, cv2.COLOR_BGR2HSV)
-    # Quotex live price pill is bright blue/cyan on the right axis
     blue_mask = cv2.inRange(hsv_axis, np.array([92, 95, 95]), np.array([130, 255, 255]))
     ys = np.where(blue_mask > 0)[0]
     if len(ys) < 12:
@@ -261,7 +257,6 @@ def detect_right_price_axis_badge(bgr: np.ndarray, y1: int, y2: int) -> Dict:
 
 
 def detect_support_resistance(bars: List[Dict], rh: int, live_price_y: Optional[float]) -> Dict:
-    """Auto-build horizontal swing Support & Resistance zones from candle highs/lows."""
     if len(bars) < 4:
         return {
             "resistance_y": None,
@@ -310,7 +305,6 @@ def detect_support_resistance(bars: List[Dict], rh: int, live_price_y: Optional[
 
 
 def detect_candle_patterns(bars: List[Dict]) -> List[str]:
-    """Evaluate single, 2-candle, and 3-candle price-action structures using body + wicks."""
     patterns: List[str] = []
     if not bars:
         return patterns
@@ -320,7 +314,6 @@ def detect_candle_patterns(bars: List[Dict]) -> List[str]:
     upper_w = float(last_b["upper_wick"])
     lower_w = float(last_b["lower_wick"])
 
-    # Single-candle wick rejection / momentum patterns
     if lower_w >= body_h * 1.6 and upper_w <= body_h * 0.6:
         patterns.append("Bullish Hammer / Lower Wick Rejection")
     elif upper_w >= body_h * 1.6 and lower_w <= body_h * 0.6:
@@ -352,7 +345,6 @@ def detect_candle_patterns(bars: List[Dict]) -> List[str]:
 
 
 def compute_entry_time(trade_time: str) -> str:
-    """Compute exact next-candle entry window in UTC & BD (+06:00) time."""
     now_utc = datetime.now(timezone.utc)
     tf_match = re.search(r"(\d+)", str(trade_time))
     step_mins = int(tf_match.group(1)) if tf_match else 1
@@ -365,17 +357,87 @@ def compute_entry_time(trade_time: str) -> str:
         hours=add_hours, minutes=rem_mins
     )
     entry_bdt = entry_utc + timedelta(hours=6)
-    return f"{entry_bdt.strftime('%H:%M:%S')} BD / {entry_utc.strftime('%H:%M:%S')} UTC (On Candle Close)"
+
+    bd_12h = entry_bdt.strftime("%I:%M:%S %p")
+    utc_12h = entry_utc.strftime("%I:%M:%S %p")
+    return f"{bd_12h} BD / {utc_12h} UTC (On Candle Close)"
 
 
-def analyze_chart_cv(image_bytes: bytes, market_mode: str, trade_time: str = "1M") -> Dict:
+def get_upload_window_status(trade_time: str) -> Dict:
+    now_utc = datetime.now(timezone.utc)
+    sec = int(now_utc.second)
+    tf_match = re.search(r"(\d+)", str(trade_time))
+    step_mins = int(tf_match.group(1)) if tf_match else 1
+
+    if step_mins <= 1:
+        if sec <= 42:
+            return {
+                "upload_status": "IDEAL WINDOW (UPLOAD NOW)",
+                "upload_window": f"1M Safe Window ({42 - sec}s left)",
+                "seconds_to_close": 60 - sec,
+            }
+        return {
+            "upload_status": "LATE FOR CURRENT 1M CANDLE",
+            "upload_window": f"Closing in {60 - sec}s — wait for fresh candle",
+            "seconds_to_close": 60 - sec,
+        }
+
+    secs_into_block = (now_utc.minute % step_mins) * 60 + sec
+    secs_left = max((step_mins * 60) - secs_into_block, 1)
+    if secs_left >= 25:
+        return {
+            "upload_status": "IDEAL WINDOW (UPLOAD NOW)",
+            "upload_window": f"{step_mins}M Candle Active ({secs_left}s left)",
+            "seconds_to_close": secs_left,
+        }
+    return {
+        "upload_status": "CLOSING SOON",
+        "upload_window": f"Only {secs_left}s left to candle close",
+        "seconds_to_close": secs_left,
+    }
+
+
+def analyze_chart_cv(
+    image_bytes: bytes,
+    market_mode: str,
+    trade_time: str = "1M",
+    selected_pair: str = "N/A",
+) -> Dict:
     np_arr = np.frombuffer(image_bytes, np.uint8)
     bgr = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
     if bgr is None:
         raise ValueError("Invalid or unreadable image file.")
 
+    entry_time_str = compute_entry_time(trade_time)
+    win_info = get_upload_window_status(trade_time)
+
+    pair_check = verify_chart_pair_match(bgr, selected_pair, market_mode)
+    if not pair_check["matched"]:
+        return {
+            "signal": "WAIT / PAIR MISMATCH (NO SIGNAL)",
+            "signal_type": "wait",
+            "confidence": 0.0,
+            "bullish_score": 50.0,
+            "bearish_score": 50.0,
+            "rec_bull": 50.0,
+            "rec_bear": 50.0,
+            "trend": "Blocked (Pair Mismatch)",
+            "volatility": "N/A",
+            "bar_count": 0,
+            "next_candle_color": "NO SIGNAL (PAIR MISMATCH)",
+            "next_candle_size": "N/A",
+            "next_candle_wick": "N/A",
+            "candle_anim": {"color": "wait", "body_px": 20, "upper_wick_px": 8, "lower_wick_px": 8},
+            "entry_time": entry_time_str,
+            "upload_status": win_info["upload_status"],
+            "upload_window": win_info["upload_window"],
+            "pair_match": False,
+            "detected_chart_pair": pair_check["detected_pair"],
+            "pattern_text": f"{pair_check['reason']} | Select matching pair on both System & Quotex.",
+            "market_mode": str(market_mode),
+        }
+
     h, w = bgr.shape[:2]
-    # Strict candle ROI: ignores top banners, bottom trade controls & background watermark
     y1, y2 = int(h * 0.16), int(h * 0.72)
     x1, x2 = int(w * 0.05), int(w * 0.84)
     roi = bgr[y1:y2, x1:x2]
@@ -385,18 +447,15 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str, trade_time: str = "1M
     axis_info = detect_right_price_axis_badge(bgr, y1, y2)
     hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
 
-    # Isolate vibrant green & red candle pixels while ignoring grey/dark watermark logo & grid lines
     green_mask = cv2.inRange(hsv, np.array([36, 60, 55]), np.array([94, 255, 255]))
     red_mask1 = cv2.inRange(hsv, np.array([0, 70, 55]), np.array([11, 255, 255]))
     red_mask2 = cv2.inRange(hsv, np.array([166, 70, 55]), np.array([179, 255, 255]))
     red_mask = cv2.bitwise_or(red_mask1, red_mask2)
 
-    # Solid candle bodies (removes thin 1px wicks, horizontal order lines & round trade dots)
     kernel_body = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 5))
     green_body = cv2.morphologyEx(green_mask, cv2.MORPH_OPEN, kernel_body)
     red_body = cv2.morphologyEx(red_mask, cv2.MORPH_OPEN, kernel_body)
 
-    # Full candle mask (body + vertical wick)
     kernel_wick = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 3))
     green_full = cv2.morphologyEx(green_mask, cv2.MORPH_OPEN, kernel_wick)
     red_full = cv2.morphologyEx(red_mask, cv2.MORPH_OPEN, kernel_wick)
@@ -425,7 +484,6 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str, trade_time: str = "1M
             if body_h < max(rh * 0.016, 5) or body_h < width_px * 1.05:
                 continue
 
-            # Measure upper & lower wick along center columns of the candle
             c_mid = int((c_left + c_right) // 2)
             w_l = max(c_mid - 1, c_left)
             w_r = min(c_mid + 1, c_right)
@@ -460,9 +518,8 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str, trade_time: str = "1M
             )
 
     bar_count = int(len(bars))
-    entry_time_str = compute_entry_time(trade_time)
 
-    if bar_count < 3:
+    if bar_count < 2:
         return {
             "signal": "WAIT / NO CLEAR CANDLES",
             "signal_type": "wait",
@@ -475,31 +532,34 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str, trade_time: str = "1M
             "volatility": "Unknown",
             "bar_count": bar_count,
             "next_candle_color": "WAIT",
-            "next_candle_size": "N/A",
-            "next_candle_wick": "N/A",
+            "next_candle_size": "Small Body (Tight / Exhaustion)",
+            "next_candle_wick": "Medium / Balanced Wick",
+            "candle_anim": {"color": "wait", "body_px": 22, "upper_wick_px": 10, "lower_wick_px": 10},
             "entry_time": entry_time_str,
-            "pattern_text": f"Unclear Chart | Entry: {entry_time_str}",
+            "upload_status": win_info["upload_status"],
+            "upload_window": win_info["upload_window"],
+            "pair_match": True,
+            "detected_chart_pair": pair_check["detected_pair"],
+            "pattern_text": f"Unclear Chart | Entry: {entry_time_str} | {win_info['upload_status']}",
             "market_mode": str(market_mode),
         }
 
-    # 1. Trend detection from previous & recent swing candles
     trend_bars = bars[-10:] if len(bars) >= 10 else bars
     mids = [float(b["mid"]) for b in trend_bars]
     xs = [float(i) for i in range(len(trend_bars))]
     slope = float(np.polyfit(xs, mids, 1)[0]) if len(trend_bars) >= 2 else 0.0
     norm_slope = float((-slope / max(float(rh), 1.0)) * 100.0)
 
-    if norm_slope > 0.25:
+    if norm_slope > 0.22:
         trend = "Bullish Uptrend"
         trend_bias = float(min(norm_slope * 10.5, 16.0))
-    elif norm_slope < -0.25:
+    elif norm_slope < -0.22:
         trend = "Bearish Downtrend"
         trend_bias = float(max(norm_slope * 10.5, -16.0))
     else:
         trend = "Sideways / Choppy"
         trend_bias = 0.0
 
-    # 2. Running & recent candle pressure (body force + wick rejection)
     recent_bars = bars[-4:] if len(bars) >= 4 else bars
     recent_weights = [float(v) for v in np.linspace(1.0, 2.9, len(recent_bars))]
     bull_w = 0.0
@@ -519,7 +579,6 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str, trade_time: str = "1M
     rec_bull = float(round((bull_w / rec_total) * 100.0, 1))
     rec_bear = float(round((bear_w / rec_total) * 100.0, 1))
 
-    # 3. Volatility & Next Candle Body / Wick Projection
     body_heights = [float(b["body_h"]) for b in bars]
     wick_totals = [float(b["upper_wick"] + b["lower_wick"]) for b in bars]
     avg_body = float(sum(body_heights) / max(len(body_heights), 1))
@@ -539,19 +598,24 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str, trade_time: str = "1M
 
     if size_ratio >= 1.35:
         next_size = "Large Body (Strong Expansion)"
+        anim_body_px = 68
     elif size_ratio <= 0.65:
         next_size = "Small Body (Tight / Exhaustion)"
+        anim_body_px = 26
     else:
         next_size = "Medium / Normal Body"
+        anim_body_px = 46
 
     if last_wick > last_body * 1.1 or avg_wick > avg_body * 0.9:
         next_wick = "Long Wick Expected (High Rejection)"
+        anim_wick_px = 24
     elif last_wick < last_body * 0.25:
         next_wick = "Short / Minimal Wick"
+        anim_wick_px = 7
     else:
         next_wick = "Medium / Balanced Wick"
+        anim_wick_px = 14
 
-    # 4. Auto S/R, Candlestick Patterns & News check
     sr_info = detect_support_resistance(bars, rh, axis_info["live_price_y"])
     patterns = detect_candle_patterns(bars[-4:])
     news_info = fetch_high_impact_news()
@@ -571,7 +635,6 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str, trade_time: str = "1M
     elif sr_info["near_support"]:
         bullish_score += 5.5
 
-    # Running/last candle pressure guard
     strong_last_bear = last_bar["color"] == "bear" and last_body >= avg_body * 1.15
     strong_last_bull = last_bar["color"] == "bull" and last_body >= avg_body * 1.15
 
@@ -590,38 +653,34 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str, trade_time: str = "1M
     bear_pct = float(round((bearish_score / total_score) * 100.0, 1))
     edge = float(abs(bull_pct - bear_pct))
 
-    conflicted_bear_in_uptrend = (
-        trend == "Bullish Uptrend" and strong_last_bear and bear_pct < 62.0
-    )
-    conflicted_bull_in_downtrend = (
-        trend == "Bearish Downtrend" and strong_last_bull and bull_pct < 62.0
-    )
-
-    if edge < 7.5 or conflicted_bear_in_uptrend or conflicted_bull_in_downtrend:
-        signal = "WAIT / NO CLEAR SETUP"
+    if edge < 3.0:
+        signal = "WAIT / BALANCED FLOW"
         signal_type = "wait"
-        next_color = "WAIT (NO CLEAR COLOR)"
-        confidence = float(round(min(53.0 + edge * 0.4, 62.0), 1))
+        next_color = "WAIT (BALANCED)"
+        anim_color = "wait"
+        confidence = float(round(min(54.0 + edge * 0.5, 60.0), 1))
     elif bull_pct > bear_pct:
         signal = "BUY (CALL)"
         signal_type = "buy"
         next_color = "GREEN (UP / BULLISH)"
+        anim_color = "green"
         aligned = (trend == "Bullish Uptrend") and (last_bar["color"] == "bull")
-        cap = 84.0 if aligned else 72.0
-        confidence = float(round(min(58.0 + edge * 0.55, cap), 1))
+        cap = 84.0 if aligned else 74.0
+        confidence = float(round(min(59.0 + edge * 0.6, cap), 1))
     else:
         signal = "SELL (PUT)"
         signal_type = "sell"
         next_color = "RED (DOWN / BEARISH)"
+        anim_color = "red"
         aligned = (trend == "Bearish Downtrend") and (last_bar["color"] == "bear")
-        cap = 84.0 if aligned else 72.0
-        confidence = float(round(min(58.0 + edge * 0.55, cap), 1))
+        cap = 84.0 if aligned else 74.0
+        confidence = float(round(min(59.0 + edge * 0.6, cap), 1))
 
     pattern_summary = ", ".join(patterns) if patterns else "Standard Price Action"
     full_pattern_text = (
         f"Next Candle: {next_color} | Size: {next_size} | Wick: {next_wick} | "
-        f"Entry: {entry_time_str} | Pattern: {pattern_summary} | "
-        f"{sr_info['sr_note']} ({axis_info['price_zone']}) | {news_tag}"
+        f"Entry: {entry_time_str} | {win_info['upload_status']} | "
+        f"Pattern: {pattern_summary} | {sr_info['sr_note']} ({axis_info['price_zone']}) | {news_tag}"
     )
 
     return {
@@ -638,7 +697,17 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str, trade_time: str = "1M
         "next_candle_color": str(next_color),
         "next_candle_size": str(next_size),
         "next_candle_wick": str(next_wick),
+        "candle_anim": {
+            "color": anim_color,
+            "body_px": anim_body_px,
+            "upper_wick_px": anim_wick_px,
+            "lower_wick_px": anim_wick_px,
+        },
         "entry_time": str(entry_time_str),
+        "upload_status": str(win_info["upload_status"]),
+        "upload_window": str(win_info["upload_window"]),
+        "pair_match": True,
+        "detected_chart_pair": str(pair_check["detected_pair"]),
         "pattern_text": str(full_pattern_text),
         "market_mode": str(market_mode),
     }
@@ -735,7 +804,7 @@ async def analyze_endpoint(
         raise HTTPException(status_code=413, detail="File too large (max 10MB)")
 
     try:
-        result = analyze_chart_cv(raw_bytes, market_mode, trade_time)
+        result = analyze_chart_cv(raw_bytes, market_mode, trade_time, selected_pair)
         result["selected_pair"] = selected_pair
         result["trade_time"] = trade_time
         return JSONResponse(content=result)
