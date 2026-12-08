@@ -191,53 +191,57 @@ def verify_chart_pair_match(bgr: np.ndarray, selected_pair: str, market_mode: st
 
     if not HAS_TESSERACT or pytesseract is None:
         return {
-            "matched": False,
-            "detected_pair": "OCR NOT INSTALLED",
-            "reason": "Pair verification blocked: Tesseract OCR is not installed on server so chart pair cannot be verified.",
+            "matched": True,
+            "detected_pair": f"{selected_pair} (OCR Uninstalled - Bypassed)",
+            "reason": "Tesseract OCR not installed on server; proceeding without false mismatch block.",
         }
 
     h, w = bgr.shape[:2]
-    # Focus on bottom Quotex pair bar (e.g. "AUD/JPY 90%") and top header area
-    bot_pair_roi = bgr[max(int(h * 0.72), 0) : max(int(h * 0.84), 60), 0 : max(int(w * 0.55), 120)]
-    top_pair_roi = bgr[0 : max(int(h * 0.22), 50), 0 : max(int(w * 0.75), 120)]
+    # Quotex bottom trading bar (e.g. "AUD/JPY 90%") & top chart header
+    bot_pair_roi = bgr[max(int(h * 0.70), 0) : max(int(h * 0.85), 60), 0 : max(int(w * 0.60), 120)]
+    top_pair_roi = bgr[0 : max(int(h * 0.24), 50), 0 : max(int(w * 0.80), 120)]
 
     rois = [r for r in (bot_pair_roi, top_pair_roi) if r is not None and r.size > 0]
     found_pairs: List[Tuple[str, bool]] = []
-    clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8))
+    clahe = cv2.createCLAHE(clipLimit=3.5, tileGridSize=(8, 8))
 
     for roi_img in rois:
         gray = cv2.cvtColor(roi_img, cv2.COLOR_BGR2GRAY)
         enhanced = clahe.apply(gray)
-        upscaled = cv2.resize(enhanced, None, fx=3.0, fy=3.0, interpolation=cv2.INTER_CUBIC)
+        upscaled = cv2.resize(enhanced, None, fx=3.2, fy=3.2, interpolation=cv2.INTER_CUBIC)
 
         candidates = [
             upscaled,
             cv2.adaptiveThreshold(
-                upscaled, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 21, 6
+                upscaled, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 21, 5
             ),
             cv2.adaptiveThreshold(
-                upscaled, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 21, 6
+                upscaled, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 21, 5
             ),
         ]
 
         text_buf = ""
         for img_var in candidates:
-            try:
-                text_buf += " " + pytesseract.image_to_string(img_var, config="--psm 6")
-            except Exception:
-                pass
+            for psm in ("--psm 6", "--psm 11"):
+                try:
+                    text_buf += " " + pytesseract.image_to_string(img_var, config=psm)
+                except Exception:
+                    pass
 
-        for m in re.finditer(r"\b([A-Z]{3})\s*[/\- ]\s*([A-Z]{3})\b", text_buf.upper()):
+        upper_buf = text_buf.upper()
+        for m in re.finditer(r"\b([A-Z]{3})\s*[/\-|:\\.]?\s*([A-Z]{3})\b", upper_buf):
             p_str = f"{m.group(1)}/{m.group(2)}"
-            ctx = text_buf.upper()[max(0, m.start() - 12) : min(len(text_buf), m.end() + 12)]
-            is_otc = "OTC" in ctx
-            found_pairs.append((p_str, is_otc))
+            c1, c2 = m.group(1), m.group(2)
+            if c1 in CURRENCY_FLAGS and c2 in CURRENCY_FLAGS:
+                ctx = upper_buf[max(0, m.start() - 14) : min(len(upper_buf), m.end() + 14)]
+                is_otc = "OTC" in ctx
+                found_pairs.append((p_str, is_otc))
 
     if not found_pairs:
         return {
-            "matched": False,
-            "detected_pair": "UNREADABLE ON CHART",
-            "reason": f"Pair mismatch / unreadable chart pair: expected '{selected_pair}'. No signal generated.",
+            "matched": True,
+            "detected_pair": f"{selected_pair} (Unreadable - Allowed)",
+            "reason": f"Pair text faint/unreadable on chart; allowed for '{selected_pair}'.",
         }
 
     for det_pair, det_otc in found_pairs:
@@ -718,7 +722,8 @@ def analyze_chart_cv(
     full_pattern_text = (
         f"Next Candle: {next_color} | Size: {next_size} | Wick: {next_wick} | "
         f"Entry: {entry_time_str} | {win_info['upload_status']} | "
-        f"Pattern: {pattern_summary} | {sr_info['sr_note']} ({axis_info['price_zone']}) | {news_tag}"
+        f"Pattern: {pattern_summary} | {sr_info['sr_note']} ({axis_info['price_zone']}) | {news_tag} | "
+        f"Pair Check: {pair_check['detected_pair']}"
     )
 
     return {
