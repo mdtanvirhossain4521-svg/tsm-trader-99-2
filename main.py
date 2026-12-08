@@ -191,28 +191,30 @@ def verify_chart_pair_match(bgr: np.ndarray, selected_pair: str, market_mode: st
 
     if not HAS_TESSERACT or pytesseract is None:
         return {
-            "matched": True,
-            "detected_pair": selected_pair,
-            "reason": "OCR engine not installed; proceeding with selected pair.",
+            "matched": False,
+            "detected_pair": "OCR NOT INSTALLED",
+            "reason": "Pair verification blocked: Tesseract OCR is not installed on server so chart pair cannot be verified.",
         }
 
     h, w = bgr.shape[:2]
-    header_roi = bgr[0 : max(int(h * 0.18), 40), 0 : max(int(w * 0.55), 80)]
+    header_roi = bgr[0 : max(int(h * 0.20), 48), 0 : max(int(w * 0.75), 100)]
     gray = cv2.cvtColor(header_roi, cv2.COLOR_BGR2GRAY)
-    upscaled = cv2.resize(gray, None, fx=2.0, fy=2.0, interpolation=cv2.INTER_CUBIC)
-    _, thresh = cv2.threshold(upscaled, 140, 255, cv2.THRESH_BINARY)
+    upscaled = cv2.resize(gray, None, fx=2.2, fy=2.2, interpolation=cv2.INTER_CUBIC)
 
-    try:
-        ocr_text = pytesseract.image_to_string(thresh, config="--psm 6")
-    except Exception:
-        ocr_text = ""
+    combined_text = ""
+    for thresh_val in (125, 165):
+        _, th = cv2.threshold(upscaled, thresh_val, 255, cv2.THRESH_BINARY)
+        try:
+            combined_text += " " + pytesseract.image_to_string(th, config="--psm 6")
+        except Exception:
+            pass
 
-    det_pair, det_otc = normalize_pair_token(ocr_text)
+    det_pair, det_otc = normalize_pair_token(combined_text)
     if not det_pair:
         return {
             "matched": False,
             "detected_pair": "UNREADABLE ON CHART",
-            "reason": f"Expected '{selected_pair}' on chart, but could not verify matching pair on screenshot.",
+            "reason": f"Pair mismatch / unreadable chart header: expected '{selected_pair}'. No signal generated.",
         }
 
     mode_expects_otc = exp_otc or ("OTC" in str(market_mode).upper())
@@ -221,7 +223,7 @@ def verify_chart_pair_match(bgr: np.ndarray, selected_pair: str, market_mode: st
         return {
             "matched": False,
             "detected_pair": det_label,
-            "reason": f"Pair mismatch: System has '{selected_pair}', Chart shows '{det_label}'.",
+            "reason": f"Pair mismatch: System has '{selected_pair}', Chart shows '{det_label}'. No signal generated.",
         }
 
     matched_label = f"{det_pair} (OTC)" if det_otc else det_pair
