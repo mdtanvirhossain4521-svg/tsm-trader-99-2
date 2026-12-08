@@ -96,6 +96,18 @@
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
 
+    @keyframes nextCandleAnim {
+      0%   { transform: scaleY(0.3); opacity: 0.45; }
+      50%  { transform: scaleY(1.08); opacity: 1; }
+      80%  { transform: scaleY(0.95); opacity: 0.95; }
+      100% { transform: scaleY(1.0); opacity: 1; }
+    }
+
+    @keyframes nextWickAnim {
+      0%, 100% { transform: scaleY(0.8); opacity: 0.65; }
+      50%      { transform: scaleY(1.15); opacity: 1; }
+    }
+
     .page-view {
       animation: pageEnter 0.24s ease-out;
     }
@@ -927,6 +939,21 @@
             <div style="font-size:16px;">AI Confidence Score: <b id="resConf">75.0%</b></div>
           </div>
 
+          <!-- Animated Next Candle Projection -->
+          <div id="nextCandleAnimBox" class="metric-card" style="margin-top:12px;display:flex;align-items:center;gap:16px;">
+            <div style="width:78px;height:132px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(3,8,5,0.85);border:1px dashed rgba(57,255,20,0.45);border-radius:10px;overflow:hidden;flex-shrink:0;">
+              <div id="nextUpperWick" style="width:3px;height:14px;background:#39ff14;border-radius:2px;transition:all 0.35s ease;animation:nextWickAnim 1.1s ease-in-out infinite;"></div>
+              <div id="nextCandleBody" style="width:24px;height:46px;background:#39ff14;border-radius:4px;box-shadow:0 0 16px rgba(57,255,20,0.55);transition:all 0.4s ease;animation:nextCandleAnim 1.3s ease-in-out infinite;"></div>
+              <div id="nextLowerWick" style="width:3px;height:14px;background:#39ff14;border-radius:2px;transition:all 0.35s ease;animation:nextWickAnim 1.1s ease-in-out infinite;"></div>
+            </div>
+            <div style="flex:1;font-size:13px;line-height:1.65;">
+              <div><b>next_candle_color:</b> <span id="resNextColor" style="color:#39ff14;">--</span></div>
+              <div><b>next_candle_size:</b> <span id="resNextSize">--</span></div>
+              <div><b>next_candle_wick:</b> <span id="resNextWick">--</span></div>
+              <div><b>entry_time:</b> <span id="resEntryTime" style="color:#9eff8c;">--</span></div>
+            </div>
+          </div>
+
           <div class="grid-2" style="margin-top:12px;">
             <div class="metric-card">
               <div class="metric-label">BULLISH WEIGHT</div>
@@ -1237,6 +1264,50 @@
       }
     });
 
+    function renderAnimatedNextCandle(res) {
+      const cText = res.next_candle_color || "--";
+      const sText = res.next_candle_size || "--";
+      const wText = res.next_candle_wick || "--";
+      const tText = res.entry_time || document.getElementById("bdClock").textContent || "--";
+
+      document.getElementById("resNextColor").textContent = cText;
+      document.getElementById("resNextSize").textContent = sText;
+      document.getElementById("resNextWick").textContent = wText;
+      document.getElementById("resEntryTime").textContent = tText;
+
+      const anim = res.candle_anim || {};
+      let colorHex = "#39ff14";
+      let glowRgba = "rgba(57, 255, 20, 0.55)";
+      if (anim.color === "red" || res.signal_type === "sell") {
+        colorHex = "#ff4d4d";
+        glowRgba = "rgba(255, 77, 77, 0.55)";
+      } else if (anim.color === "wait" || res.signal_type === "wait") {
+        colorHex = "#ffaa00";
+        glowRgba = "rgba(255, 170, 0, 0.5)";
+      }
+
+      const bodyH = anim.body_px || (String(sText).toLowerCase().includes("large") ? 68 : String(sText).toLowerCase().includes("small") ? 26 : 46);
+      const wickH = anim.upper_wick_px || (String(wText).toLowerCase().includes("long") ? 24 : String(wText).toLowerCase().includes("short") ? 7 : 14);
+
+      const colorSpan = document.getElementById("resNextColor");
+      const bodyEl = document.getElementById("nextCandleBody");
+      const upWickEl = document.getElementById("nextUpperWick");
+      const lowWickEl = document.getElementById("nextLowerWick");
+
+      colorSpan.style.color = colorHex;
+      bodyEl.style.background = colorHex;
+      bodyEl.style.boxShadow = `0 0 16px ${glowRgba}`;
+      bodyEl.style.height = `${bodyH}px`;
+      upWickEl.style.background = colorHex;
+      upWickEl.style.height = `${wickH}px`;
+      lowWickEl.style.background = colorHex;
+      lowWickEl.style.height = `${wickH}px`;
+
+      bodyEl.style.animation = "none";
+      void bodyEl.offsetWidth;
+      bodyEl.style.animation = "nextCandleAnim 1.3s ease-in-out infinite";
+    }
+
     const dropZone = document.getElementById("dropZone");
     const chartInput = document.getElementById("chartInput");
     dropZone.addEventListener("click", () => chartInput.click());
@@ -1365,6 +1436,7 @@
         document.getElementById("resBars").textContent = res.bar_count;
         document.getElementById("resPatterns").innerHTML = `<b>Detected Patterns:</b> ${res.pattern_text} &nbsp;|&nbsp; Recent Zone — Bullish: ${res.rec_bull}% | Bearish: ${res.rec_bear}%`;
 
+        renderAnimatedNextCandle(res);
         resultSection.classList.remove("hidden");
       } catch (err) {
         scanGrid.classList.add("hidden");
@@ -1375,4 +1447,4 @@
     });
   </script>
 </body>
-          </html>
+  </html>
