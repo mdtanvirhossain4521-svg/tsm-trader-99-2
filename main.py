@@ -197,40 +197,76 @@ def verify_chart_pair_match(bgr: np.ndarray, selected_pair: str, market_mode: st
         }
 
     h, w = bgr.shape[:2]
-    header_roi = bgr[0 : max(int(h * 0.20), 48), 0 : max(int(w * 0.75), 100)]
-    gray = cv2.cvtColor(header_roi, cv2.COLOR_BGR2GRAY)
-    upscaled = cv2.resize(gray, None, fx=2.2, fy=2.2, interpolation=cv2.INTER_CUBIC)
+    # Focus on bottom Quotex pair bar (e.g. "AUD/JPY 90%") and top header area
+    bot_pair_roi = bgr[max(int(h * 0.72), 0) : max(int(h * 0.84), 60), 0 : max(int(w * 0.55), 120)]
+    top_pair_roi = bgr[0 : max(int(h * 0.22), 50), 0 : max(int(w * 0.75), 120)]
 
-    combined_text = ""
-    for thresh_val in (125, 165):
-        _, th = cv2.threshold(upscaled, thresh_val, 255, cv2.THRESH_BINARY)
-        try:
-            combined_text += " " + pytesseract.image_to_string(th, config="--psm 6")
-        except Exception:
-            pass
+    rois = [r for r in (bot_pair_roi, top_pair_roi) if r is not None and r.size > 0]
+    found_pairs: List[Tuple[str, bool]] = []
+    clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8))
 
-    det_pair, det_otc = normalize_pair_token(combined_text)
-    if not det_pair:
+    for roi_img in rois:
+        gray = cv2.cvtColor(roi_img, cv2.COLOR_BGR2GRAY)
+        enhanced = clahe.apply(gray)
+        upscaled = cv2.resize(enhanced, None, fx=3.0, fy=3.0, interpolation=cv2.INTER_CUBIC)
+
+        candidates = [
+            upscaled,
+            cv2.adaptiveThreshold(
+                upscaled, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 21, 6
+            ),
+            cv2.adaptiveThreshold(
+                upscaled, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 21, 6
+            ),
+        ]
+
+        text_buf = ""
+        for img_var in candidates:
+            try:
+                text_buf += " " + pytesseract.image_to_string(img_var, config="--psm 6")
+            except Exception:
+                pass
+
+        for m in re.finditer(r"\b([A-Z]{3})\s*[/\- ]\s*([A-Z]{3})\b", text_buf.upper()):
+            p_str = f"{m.group(1)}/{m.group(2)}"
+            ctx = text_buf.upper()[max(0, m.start() - 12) : min(len(text_buf), m.end() + 12)]
+            is_otc = "OTC" in ctx
+            found_pairs.append((p_str, is_otc))
+
+    if not found_pairs:
         return {
             "matched": False,
             "detected_pair": "UNREADABLE ON CHART",
-            "reason": f"Pair mismatch / unreadable chart header: expected '{selected_pair}'. No signal generated.",
+            "reason": f"Pair mismatch / unreadable chart pair: expected '{selected_pair}'. No signal generated.",
         }
 
-    mode_expects_otc = exp_otc or ("OTC" in str(market_mode).upper())
-    if det_pair != exp_pair or (mode_expects_otc != det_otc):
-        det_label = f"{det_pair} (OTC)" if det_otc else det_pair
-        return {
-            "matched": False,
-            "detected_pair": det_label,
-            "reason": f"Pair mismatch: System has '{selected_pair}', Chart shows '{det_label}'. No signal generated.",
-        }
+    for det_pair, det_otc in found_pairs:
+        if det_pair == exp_pair:
+            if exp_otc and not det_otc:
+                return {
+                    "matched": False,
+                    "detected_pair": det_pair,
+                    "reason": f"Pair mismatch: System has '{selected_pair}', Chart shows '{det_pair}' (Non-OTC). No signal generated.",
+                }
+            if (not exp_otc) and det_otc:
+                return {
+                    "matched": False,
+                    "detected_pair": f"{det_pair} (OTC)",
+                    "reason": f"Pair mismatch: System has '{selected_pair}', Chart shows '{det_pair} (OTC)'. No signal generated.",
+                }
+            matched_label = f"{det_pair} (OTC)" if det_otc else det_pair
+            return {
+                "matched": True,
+                "detected_pair": matched_label,
+                "reason": f"Verified match: '{matched_label}'",
+            }
 
-    matched_label = f"{det_pair} (OTC)" if det_otc else det_pair
+    first_pair, first_otc = found_pairs[0]
+    det_label = f"{first_pair} (OTC)" if first_otc else first_pair
     return {
-        "matched": True,
-        "detected_pair": matched_label,
-        "reason": f"Verified match: '{matched_label}'",
+        "matched": False,
+        "detected_pair": det_label,
+        "reason": f"Pair mismatch: System has '{selected_pair}', Chart shows '{det_label}'. No signal generated.",
     }
 
 
