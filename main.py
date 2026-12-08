@@ -1,10 +1,11 @@
 import os
+import re
 import cv2
 import hashlib
 import numpy as np
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Optional
 from pydantic import BaseModel
 from fastapi import FastAPI, File, UploadFile, Form, Header, HTTPException
@@ -233,8 +234,34 @@ def fetch_high_impact_news() -> Dict:
         return {"ok": False, "items": [], "high_risk_today": False}
 
 
-def detect_support_resistance(bars: List[Dict], rh: int) -> Dict:
-    """Human-like auto S/R detection from swing highs/lows and candle levels."""
+def detect_right_price_axis_badge(bgr: np.ndarray, y1: int, y2: int) -> Dict:
+    """Detect the active blue/highlighted current price badge on the right side price scale."""
+    h, w = bgr.shape[:2]
+    axis_roi = bgr[y1:y2, int(w * 0.82) : w]
+    if axis_roi.size == 0:
+        return {"live_price_y": None, "price_zone": "Unknown"}
+
+    hsv_axis = cv2.cvtColor(axis_roi, cv2.COLOR_BGR2HSV)
+    # Quotex live price pill is bright blue/cyan on the right axis
+    blue_mask = cv2.inRange(hsv_axis, np.array([92, 95, 95]), np.array([130, 255, 255]))
+    ys = np.where(blue_mask > 0)[0]
+    if len(ys) < 12:
+        return {"live_price_y": None, "price_zone": "Standard Axis"}
+
+    live_price_y = float(np.median(ys))
+    rel_pos = live_price_y / max(float(y2 - y1), 1.0)
+    if rel_pos <= 0.30:
+        zone = "Upper Price Zone"
+    elif rel_pos >= 0.70:
+        zone = "Lower Price Zone"
+    else:
+        zone = "Mid Price Zone"
+
+    return {"live_price_y": live_price_y, "price_zone": zone}
+
+
+def detect_support_resistance(bars: List[Dict], rh: int, live_price_y: Optional[float]) -> Dict:
+    """Auto-build horizontal swing Support & Resistance zones from candle highs/lows."""
     if len(bars) < 4:
         return {
             "resistance_y": None,
@@ -244,30 +271,34 @@ def detect_support_resistance(bars: List[Dict], rh: int) -> Dict:
             "near_support": False,
         }
 
-    tops = [float(b["top"]) for b in bars]
-    bots = [float(b["bot"]) for b in bars]
+    highs = [float(b["wick_top"]) for b in bars]
+    lows = [float(b["wick_bot"]) for b in bars]
     last_bar = bars[-1]
-    cur_y = float(last_bar["top"] if last_bar["color"] == "bull" else last_bar["bot"])
+    ref_y = (
+        float(live_price_y)
+        if live_price_y is not None
+        else float(last_bar["body_top"] if last_bar["color"] == "bull" else last_bar["body_bot"])
+    )
 
-    upper_swings = [t for t in tops[:-1] if t < cur_y - max(rh * 0.015, 4.0)]
-    lower_swings = [b for b in bots[:-1] if b > cur_y + max(rh * 0.015, 4.0)]
+    upper_swings = [t for t in highs[:-1] if t < ref_y - max(rh * 0.015, 4.0)]
+    lower_swings = [b for b in lows[:-1] if b > ref_y + max(rh * 0.015, 4.0)]
 
-    resistance_y = float(min(upper_swings)) if upper_swings else float(min(tops))
-    support_y = float(max(lower_swings)) if lower_swings else float(max(bots))
+    resistance_y = float(min(upper_swings)) if upper_swings else float(min(highs))
+    support_y = float(max(lower_swings)) if lower_swings else float(max(lows))
 
-    dist_res = abs(cur_y - resistance_y)
-    dist_sup = abs(support_y - cur_y)
+    dist_res = abs(ref_y - resistance_y)
+    dist_sup = abs(support_y - ref_y)
     near_px = max(rh * 0.045, 10.0)
 
     near_resistance = bool(dist_res <= near_px and dist_sup > near_px)
     near_support = bool(dist_sup <= near_px and dist_res > near_px)
 
     if near_resistance:
-        sr_note = "Near Auto Resistance (Bearish Rejection Zone)"
+        sr_note = "At Auto Resistance (Rejection / Reversal Watch)"
     elif near_support:
-        sr_note = "Near Auto Support (Bullish Bounce Zone)"
+        sr_note = "At Auto Support (Bounce / Reversal Watch)"
     else:
-        sr_note = "Mid-Range Between Auto S/R"
+        sr_note = "Clear Room Between Auto S/R"
 
     return {
         "resistance_y": resistance_y,
@@ -278,64 +309,102 @@ def detect_support_resistance(bars: List[Dict], rh: int) -> Dict:
     }
 
 
-def detect_candle_patterns(recent_bars: List[Dict]) -> List[str]:
-    """Recognize key human price-action candle structures & pressure clues."""
+def detect_candle_patterns(bars: List[Dict]) -> List[str]:
+    """Evaluate single, 2-candle, and 3-candle price-action structures using body + wicks."""
     patterns: List[str] = []
-    if len(recent_bars) < 2:
+    if not bars:
         return patterns
 
-    last_b = recent_bars[-1]
-    prev_b = recent_bars[-2]
+    last_b = bars[-1]
+    body_h = max(float(last_b["body_h"]), 1.0)
+    upper_w = float(last_b["upper_wick"])
+    lower_w = float(last_b["lower_wick"])
 
-    if last_b["h"] > 0 and last_b["h"] < prev_b["h"] * 0.45:
-        patterns.append("Small / Exhaustion Candle")
-    elif last_b["h"] > prev_b["h"] * 1.45:
-        patterns.append("Strong Expansion Candle")
+    # Single-candle wick rejection / momentum patterns
+    if lower_w >= body_h * 1.6 and upper_w <= body_h * 0.6:
+        patterns.append("Bullish Hammer / Lower Wick Rejection")
+    elif upper_w >= body_h * 1.6 and lower_w <= body_h * 0.6:
+        patterns.append("Bearish Shooting Star / Upper Wick Rejection")
+    elif upper_w <= body_h * 0.25 and lower_w <= body_h * 0.25 and body_h >= 8:
+        patterns.append(
+            "Bullish Marubozu (Full Body)"
+            if last_b["color"] == "bull"
+            else "Bearish Marubozu (Full Body)"
+        )
+    elif upper_w > body_h * 1.2 and lower_w > body_h * 1.2:
+        patterns.append("Spinning Top / Indecision Wick")
 
-    if len(recent_bars) >= 3:
-        b1, b2, b3 = recent_bars[-3], recent_bars[-2], recent_bars[-1]
-        if b2["color"] == "bear" and b3["color"] == "bull" and b3["h"] > b2["h"] * 1.15:
+    if len(bars) >= 2:
+        prev_b = bars[-2]
+        if prev_b["color"] == "bear" and last_b["color"] == "bull" and last_b["body_h"] > prev_b["body_h"] * 1.12:
             patterns.append("Bullish Engulfing")
-        if b2["color"] == "bull" and b3["color"] == "bear" and b3["h"] > b2["h"] * 1.15:
+        elif prev_b["color"] == "bull" and last_b["color"] == "bear" and last_b["body_h"] > prev_b["body_h"] * 1.12:
             patterns.append("Bearish Engulfing")
+
+    if len(bars) >= 3:
+        b1, b2, b3 = bars[-3], bars[-2], bars[-1]
         if b1["color"] == b2["color"] == b3["color"] == "bull":
-            patterns.append("3 Green Momentum")
-        if b1["color"] == b2["color"] == b3["color"] == "bear":
-            patterns.append("3 Red Momentum")
+            patterns.append("3 White Soldiers (Bullish Momentum)")
+        elif b1["color"] == b2["color"] == b3["color"] == "bear":
+            patterns.append("3 Black Crows (Bearish Momentum)")
 
     return patterns
 
 
-def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
+def compute_entry_time(trade_time: str) -> str:
+    """Compute exact next-candle entry window in UTC & BD (+06:00) time."""
+    now_utc = datetime.now(timezone.utc)
+    tf_match = re.search(r"(\d+)", str(trade_time))
+    step_mins = int(tf_match.group(1)) if tf_match else 1
+    step_mins = max(step_mins, 1)
+
+    next_minute_total = ((now_utc.minute // step_mins) + 1) * step_mins
+    add_hours = next_minute_total // 60
+    rem_mins = next_minute_total % 60
+    entry_utc = now_utc.replace(minute=0, second=0, microsecond=0) + timedelta(
+        hours=add_hours, minutes=rem_mins
+    )
+    entry_bdt = entry_utc + timedelta(hours=6)
+    return f"{entry_bdt.strftime('%H:%M:%S')} BD / {entry_utc.strftime('%H:%M:%S')} UTC (On Candle Close)"
+
+
+def analyze_chart_cv(image_bytes: bytes, market_mode: str, trade_time: str = "1M") -> Dict:
     np_arr = np.frombuffer(image_bytes, np.uint8)
     bgr = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
     if bgr is None:
         raise ValueError("Invalid or unreadable image file.")
 
     h, w = bgr.shape[:2]
-    # Focus strictly on chart candle zone, avoiding header/promo/trade buttons & axis noise
+    # Strict candle ROI: ignores top banners, bottom trade controls & background watermark
     y1, y2 = int(h * 0.16), int(h * 0.72)
     x1, x2 = int(w * 0.05), int(w * 0.84)
     roi = bgr[y1:y2, x1:x2]
     if roi.size == 0:
         roi = bgr
 
+    axis_info = detect_right_price_axis_badge(bgr, y1, y2)
     hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
 
-    # Pure green & red candle colors (suppressing watermark/UI noise)
-    green_mask = cv2.inRange(hsv, np.array([36, 55, 50]), np.array([94, 255, 255]))
-    red_mask1 = cv2.inRange(hsv, np.array([0, 65, 50]), np.array([11, 255, 255]))
-    red_mask2 = cv2.inRange(hsv, np.array([166, 65, 50]), np.array([179, 255, 255]))
+    # Isolate vibrant green & red candle pixels while ignoring grey/dark watermark logo & grid lines
+    green_mask = cv2.inRange(hsv, np.array([36, 60, 55]), np.array([94, 255, 255]))
+    red_mask1 = cv2.inRange(hsv, np.array([0, 70, 55]), np.array([11, 255, 255]))
+    red_mask2 = cv2.inRange(hsv, np.array([166, 70, 55]), np.array([179, 255, 255]))
     red_mask = cv2.bitwise_or(red_mask1, red_mask2)
 
-    # Filter out small trade dots & thin horizontal lines
+    # Solid candle bodies (removes thin 1px wicks, horizontal order lines & round trade dots)
     kernel_body = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 5))
-    green_clean = cv2.morphologyEx(green_mask, cv2.MORPH_OPEN, kernel_body)
-    red_clean = cv2.morphologyEx(red_mask, cv2.MORPH_OPEN, kernel_body)
+    green_body = cv2.morphologyEx(green_mask, cv2.MORPH_OPEN, kernel_body)
+    red_body = cv2.morphologyEx(red_mask, cv2.MORPH_OPEN, kernel_body)
+
+    # Full candle mask (body + vertical wick)
+    kernel_wick = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 3))
+    green_full = cv2.morphologyEx(green_mask, cv2.MORPH_OPEN, kernel_wick)
+    red_full = cv2.morphologyEx(red_mask, cv2.MORPH_OPEN, kernel_wick)
 
     rh, rw = roi.shape[:2]
-    combined_mask = cv2.bitwise_or(green_clean, red_clean)
-    cols_active = np.where(np.sum(combined_mask > 0, axis=0) >= 4)[0]
+    body_combined = cv2.bitwise_or(green_body, red_body)
+    full_combined = cv2.bitwise_or(green_full, red_full)
+    cols_active = np.where(np.sum(body_combined > 0, axis=0) >= 4)[0]
 
     bars = []
     if len(cols_active) > 0:
@@ -346,35 +415,58 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
             if width_px < 3:
                 continue
             c_left, c_right = int(seg[0]), int(seg[-1])
-            seg_mask = combined_mask[:, c_left : c_right + 1]
-            ys = np.where(seg_mask > 0)[0]
-            if len(ys) < 4:
+            body_seg = body_combined[:, c_left : c_right + 1]
+            ys_body = np.where(body_seg > 0)[0]
+            if len(ys_body) < 4:
                 continue
-            top_y, bot_y = int(np.min(ys)), int(np.max(ys))
-            height_px = int(max(bot_y - top_y, 1))
-            if height_px < max(rh * 0.018, 6) or height_px < width_px * 1.1:
+
+            body_top, body_bot = int(np.min(ys_body)), int(np.max(ys_body))
+            body_h = int(max(body_bot - body_top, 1))
+            if body_h < max(rh * 0.016, 5) or body_h < width_px * 1.05:
                 continue
-            mid_y = float((top_y + bot_y) / 2.0)
-            g_cnt = int(np.count_nonzero(green_clean[:, c_left : c_right + 1]))
-            r_cnt = int(np.count_nonzero(red_clean[:, c_left : c_right + 1]))
+
+            # Measure upper & lower wick along center columns of the candle
+            c_mid = int((c_left + c_right) // 2)
+            w_l = max(c_mid - 1, c_left)
+            w_r = min(c_mid + 1, c_right)
+            ys_wick = np.where(full_combined[:, w_l : w_r + 1] > 0)[0]
+            wick_top = int(min(int(np.min(ys_wick)), body_top)) if len(ys_wick) > 0 else body_top
+            wick_bot = int(max(int(np.max(ys_wick)), body_bot)) if len(ys_wick) > 0 else body_bot
+
+            upper_wick = int(max(body_top - wick_top, 0))
+            lower_wick = int(max(wick_bot - body_bot, 0))
+            total_range = int(max(wick_bot - wick_top, body_h))
+
+            mid_y = float((body_top + body_bot) / 2.0)
+            g_cnt = int(np.count_nonzero(green_body[:, c_left : c_right + 1]))
+            r_cnt = int(np.count_nonzero(red_body[:, c_left : c_right + 1]))
             color = "bull" if g_cnt >= r_cnt else "bear"
+
             bars.append(
                 {
                     "x": float((c_left + c_right) / 2.0),
-                    "top": top_y,
-                    "bot": bot_y,
+                    "body_top": body_top,
+                    "body_bot": body_bot,
+                    "wick_top": wick_top,
+                    "wick_bot": wick_bot,
+                    "upper_wick": upper_wick,
+                    "lower_wick": lower_wick,
                     "mid": mid_y,
-                    "h": height_px,
+                    "h": body_h,
+                    "body_h": body_h,
+                    "total_range": total_range,
                     "color": color,
                 }
             )
 
     bar_count = int(len(bars))
+    entry_time_str = compute_entry_time(trade_time)
+
     if bar_count < 3:
         return {
-            "signal": "WAIT / NO TRADE (UNCLEAR CHART)",
+            "signal": "WAIT / NO CLEAR CANDLES",
             "signal_type": "wait",
-            "confidence": 52.0,
+            "confidence": 50.0,
             "bullish_score": 50.0,
             "bearish_score": 50.0,
             "rec_bull": 50.0,
@@ -382,12 +474,16 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
             "trend": "Unclear / Insufficient Bars",
             "volatility": "Unknown",
             "bar_count": bar_count,
-            "pattern_text": "Insufficient clear candle bodies | Next Candle: WAIT",
+            "next_candle_color": "WAIT",
+            "next_candle_size": "N/A",
+            "next_candle_wick": "N/A",
+            "entry_time": entry_time_str,
+            "pattern_text": f"Unclear Chart | Entry: {entry_time_str}",
             "market_mode": str(market_mode),
         }
 
-    # 1. Human-like trend detection across recent swing candles
-    trend_bars = bars[-8:] if len(bars) >= 8 else bars
+    # 1. Trend detection from previous & recent swing candles
+    trend_bars = bars[-10:] if len(bars) >= 10 else bars
     mids = [float(b["mid"]) for b in trend_bars]
     xs = [float(i) for i in range(len(trend_bars))]
     slope = float(np.polyfit(xs, mids, 1)[0]) if len(trend_bars) >= 2 else 0.0
@@ -403,72 +499,88 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
         trend = "Sideways / Choppy"
         trend_bias = 0.0
 
-    # 2. Recent candle pressure (weighted toward latest candles)
+    # 2. Running & recent candle pressure (body force + wick rejection)
     recent_bars = bars[-4:] if len(bars) >= 4 else bars
-    recent_weights = [float(v) for v in np.linspace(1.0, 2.8, len(recent_bars))]
+    recent_weights = [float(v) for v in np.linspace(1.0, 2.9, len(recent_bars))]
     bull_w = 0.0
     bear_w = 0.0
     for b, wt in zip(recent_bars, recent_weights):
-        strength = float(wt) * float(max(b["h"], 1.0))
+        body_force = float(wt) * float(max(b["body_h"], 1.0))
+        lower_rej = float(wt) * float(b["lower_wick"]) * 0.55
+        upper_rej = float(wt) * float(b["upper_wick"]) * 0.55
         if b["color"] == "bull":
-            bull_w += strength
+            bull_w += body_force + lower_rej
+            bear_w += upper_rej
         else:
-            bear_w += strength
+            bear_w += body_force + upper_rej
+            bull_w += lower_rej
 
     rec_total = max(float(bull_w + bear_w), 1.0)
     rec_bull = float(round((bull_w / rec_total) * 100.0, 1))
     rec_bear = float(round((bear_w / rec_total) * 100.0, 1))
 
-    # 3. Volatility & projected next candle size
-    heights = [float(b["h"]) for b in bars]
-    avg_h = float(sum(heights) / max(len(heights), 1))
-    last_bar = bars[-1]
-    last_h = float(last_bar["h"])
-    proj_ratio = float(last_h / max(avg_h, 1.0))
+    # 3. Volatility & Next Candle Body / Wick Projection
+    body_heights = [float(b["body_h"]) for b in bars]
+    wick_totals = [float(b["upper_wick"] + b["lower_wick"]) for b in bars]
+    avg_body = float(sum(body_heights) / max(len(body_heights), 1))
+    avg_wick = float(sum(wick_totals) / max(len(wick_totals), 1))
 
-    if last_h > avg_h * 2.6:
+    last_bar = bars[-1]
+    last_body = float(last_bar["body_h"])
+    last_wick = float(last_bar["upper_wick"] + last_bar["lower_wick"])
+    size_ratio = float(last_body / max(avg_body, 1.0))
+
+    if last_body > avg_body * 2.5:
         volatility = "High Spike (Caution)"
-    elif avg_h < rh * 0.02:
+    elif avg_body < rh * 0.02:
         volatility = "Low / Tight Range"
     else:
         volatility = "Normal"
 
-    if proj_ratio >= 1.35:
-        next_size = "Large / Strong"
-    elif proj_ratio <= 0.65:
-        next_size = "Small / Tight"
+    if size_ratio >= 1.35:
+        next_size = "Large Body (Strong Expansion)"
+    elif size_ratio <= 0.65:
+        next_size = "Small Body (Tight / Exhaustion)"
     else:
-        next_size = "Normal"
+        next_size = "Medium / Normal Body"
 
-    # 4. Auto S/R, Candle Patterns & News awareness
-    sr_info = detect_support_resistance(bars, rh)
-    patterns = detect_candle_patterns(recent_bars)
+    if last_wick > last_body * 1.1 or avg_wick > avg_body * 0.9:
+        next_wick = "Long Wick Expected (High Rejection)"
+    elif last_wick < last_body * 0.25:
+        next_wick = "Short / Minimal Wick"
+    else:
+        next_wick = "Medium / Balanced Wick"
+
+    # 4. Auto S/R, Candlestick Patterns & News check
+    sr_info = detect_support_resistance(bars, rh, axis_info["live_price_y"])
+    patterns = detect_candle_patterns(bars[-4:])
     news_info = fetch_high_impact_news()
     news_tag = "High-Impact News Alert" if news_info.get("high_risk_today") else "News Clear"
 
     bullish_score = float(0.65 * rec_bull + 0.35 * (50.0 + trend_bias))
     bearish_score = float(0.65 * rec_bear + 0.35 * (50.0 - trend_bias))
 
-    if "Bullish Engulfing" in patterns or "3 Green Momentum" in patterns:
-        bullish_score += 5.0
-    if "Bearish Engulfing" in patterns or "3 Red Momentum" in patterns:
-        bearish_score += 5.0
+    for p in patterns:
+        if "Bullish" in p or "3 White" in p:
+            bullish_score += 5.0
+        elif "Bearish" in p or "3 Black" in p:
+            bearish_score += 5.0
 
     if sr_info["near_resistance"]:
-        bearish_score += 5.0
+        bearish_score += 5.5
     elif sr_info["near_support"]:
-        bullish_score += 5.0
+        bullish_score += 5.5
 
-    # Last candle pressure & conflict guard
-    strong_last_bear = last_bar["color"] == "bear" and last_h >= avg_h * 1.15
-    strong_last_bull = last_bar["color"] == "bull" and last_h >= avg_h * 1.15
+    # Running/last candle pressure guard
+    strong_last_bear = last_bar["color"] == "bear" and last_body >= avg_body * 1.15
+    strong_last_bull = last_bar["color"] == "bull" and last_body >= avg_body * 1.15
 
     if strong_last_bear:
-        bearish_score += 8.5
-        bullish_score -= 6.5
+        bearish_score += 8.0
+        bullish_score -= 6.0
     elif strong_last_bull:
-        bullish_score += 8.5
-        bearish_score -= 6.5
+        bullish_score += 8.0
+        bearish_score -= 6.0
 
     bullish_score = float(max(bullish_score, 5.0))
     bearish_score = float(max(bearish_score, 5.0))
@@ -478,7 +590,6 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
     bear_pct = float(round((bearish_score / total_score) * 100.0, 1))
     edge = float(abs(bull_pct - bear_pct))
 
-    # Prevent false high-confidence signals when last candle opposes trend or edge is tight
     conflicted_bear_in_uptrend = (
         trend == "Bullish Uptrend" and strong_last_bear and bear_pct < 62.0
     )
@@ -489,27 +600,28 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
     if edge < 7.5 or conflicted_bear_in_uptrend or conflicted_bull_in_downtrend:
         signal = "WAIT / NO CLEAR SETUP"
         signal_type = "wait"
-        next_dir = "WAIT"
+        next_color = "WAIT (NO CLEAR COLOR)"
         confidence = float(round(min(53.0 + edge * 0.4, 62.0), 1))
     elif bull_pct > bear_pct:
         signal = "BUY (CALL)"
         signal_type = "buy"
-        next_dir = "UP"
-        # Calibrated confidence: avoids inflated false-certainty numbers
+        next_color = "GREEN (UP / BULLISH)"
         aligned = (trend == "Bullish Uptrend") and (last_bar["color"] == "bull")
         cap = 84.0 if aligned else 72.0
         confidence = float(round(min(58.0 + edge * 0.55, cap), 1))
     else:
         signal = "SELL (PUT)"
         signal_type = "sell"
-        next_dir = "DOWN"
+        next_color = "RED (DOWN / BEARISH)"
         aligned = (trend == "Bearish Downtrend") and (last_bar["color"] == "bear")
         cap = 84.0 if aligned else 72.0
         confidence = float(round(min(58.0 + edge * 0.55, cap), 1))
 
     pattern_summary = ", ".join(patterns) if patterns else "Standard Price Action"
     full_pattern_text = (
-        f"{pattern_summary} | Next Candle: {next_dir} ({next_size}) | {sr_info['sr_note']} | {news_tag}"
+        f"Next Candle: {next_color} | Size: {next_size} | Wick: {next_wick} | "
+        f"Entry: {entry_time_str} | Pattern: {pattern_summary} | "
+        f"{sr_info['sr_note']} ({axis_info['price_zone']}) | {news_tag}"
     )
 
     return {
@@ -523,6 +635,10 @@ def analyze_chart_cv(image_bytes: bytes, market_mode: str) -> Dict:
         "trend": str(trend),
         "volatility": str(volatility),
         "bar_count": int(bar_count),
+        "next_candle_color": str(next_color),
+        "next_candle_size": str(next_size),
+        "next_candle_wick": str(next_wick),
+        "entry_time": str(entry_time_str),
         "pattern_text": str(full_pattern_text),
         "market_mode": str(market_mode),
     }
@@ -619,7 +735,7 @@ async def analyze_endpoint(
         raise HTTPException(status_code=413, detail="File too large (max 10MB)")
 
     try:
-        result = analyze_chart_cv(raw_bytes, market_mode)
+        result = analyze_chart_cv(raw_bytes, market_mode, trade_time)
         result["selected_pair"] = selected_pair
         result["trade_time"] = trade_time
         return JSONResponse(content=result)
