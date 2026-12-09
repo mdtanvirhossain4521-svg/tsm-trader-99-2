@@ -1,9 +1,11 @@
 import os
 import re
 import cv2
+import json
 import hashlib
-import numpy as np
+import urllib.parse
 import urllib.request
+import numpy as np
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Optional, Tuple
@@ -22,6 +24,9 @@ except Exception:
 app = FastAPI(title="TSM TRADER 99 // Cyber Quant Terminal")
 
 APP_PASSWORD = os.environ.get("APP_PASSWORD", "tsm99")
+TWELVE_DATA_API_KEY = os.environ.get("TWELVE_DATA_API_KEY", "").strip()
+FINNHUB_API_KEY = os.environ.get("FINNHUB_API_KEY", "").strip()
+
 ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
@@ -57,9 +62,13 @@ REAL_PAIRS: List[str] = [
     "EUR/NZD", "GBP/JPY", "GBP/AUD", "GBP/CAD", "GBP/CHF", "GBP/NZD",
     "AUD/JPY", "AUD/CAD", "AUD/CHF", "AUD/NZD", "CAD/JPY", "CAD/CHF",
     "CHF/JPY", "NZD/JPY", "NZD/CAD", "NZD/CHF",
+    "USD/SGD", "USD/HKD", "USD/NOK", "USD/SEK", "USD/MXN", "USD/ZAR",
+    "USD/TRY", "EUR/NOK", "EUR/SEK", "EUR/SGD", "GBP/SGD", "AUD/SGD",
 ]
 
 LIVE_PAYOUTS: Dict[str, Dict[str, Dict[str, float]]] = {"OTC": {}, "REAL": {}}
+FOREX_API_CACHE: Dict[str, Tuple[float, Dict]] = {}
+FOREX_CACHE_TTL_SEC = 45.0
 
 
 class AuthPayload(BaseModel):
@@ -93,6 +102,87 @@ def extract_flags(pair_name: str):
     return f1, f2
 
 
+def _http_get_json(url: str, headers: Optional[Dict[str, str]] = None, timeout: int = 5) -> Optional[Dict]:
+    try:
+        req = urllib.request.Request(url, headers=headers or {"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="ignore")
+        data = json.loads(raw)
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+def fetch_twelve_data_forex(pair_name: str) -> Optional[Dict]:
+    if not TWELVE_DATA_API_KEY or "(OTC)" in pair_name.upper():
+        return None
+    clean_pair = pair_name.strip().upper()
+    url = (
+        f"https://api.twelvedata.com/quote"
+        f"?symbol={urllib.parse.quote(clean_pair)}&apikey={urllib.parse.quote(TWELVE_DATA_API_KEY)}"
+    )
+    data = _http_get_json(url)
+    if not data or data.get("status") == "error" or data.get("code"):
+        return None
+    try:
+        pct_raw = data.get("percent_change")
+        price_val = data.get("close") or data.get("price")
+        return {
+            "change_24h": round(float(pct_raw), 2) if pct_raw is not None else 0.0,
+            "live_price": float(price_val) if price_val is not None else None,
+            "source": "TWELVE_DATA_LIVE",
+        }
+    except Exception:
+        return None
+
+
+def fetch_finnhub_forex(pair_name: str) -> Optional[Dict]:
+    if not FINNHUB_API_KEY or "(OTC)" in pair_name.upper():
+        return None
+    compact = re.sub(r"[^A-Z]", "", pair_name.upper())
+    if len(compact) < 6:
+        return None
+    fh_symbol = f"OANDA:{compact[:3]}_{compact[3:6]}"
+    url = (
+        f"https://finnhub.io/api/v1/quote"
+        f"?symbol={urllib.parse.quote(fh_symbol)}&token={urllib.parse.quote(FINNHUB_API_KEY)}"
+    )
+    data = _http_get_json(url)
+    if not data:
+        return None
+    try:
+        dp_raw = data.get("dp")
+        c_raw = data.get("c")
+        if c_raw is None and dp_raw is None:
+            return None
+        return {
+            "change_24h": round(float(dp_raw or 0.0), 2),
+            "live_price": float(c_raw) if c_raw is not None else None,
+            "source": "FINNHUB_LIVE",
+        }
+    except Exception:
+        return None
+
+
+def get_live_real_forex_metrics(pair_name: str) -> Optional[Dict]:
+    now_ts = datetime.now(timezone.utc).timestamp()
+    cached = FOREX_API_CACHE.get(pair_name)
+    if cached and (now_ts - cached[0]) < FOREX_CACHE_TTL_SEC:
+        return cached[1]
+
+    td_data = fetch_twelve_data_forex(pair_name)
+    if td_data:
+        FOREX_API_CACHE[pair_name] = (now_ts, td_data)
+        return td_data
+
+    fh_data = fetch_finnhub_forex(pair_name)
+    if fh_data:
+        FOREX_API_CACHE[pair_name] = (now_ts, fh_data)
+        return fh_data
+
+    return None
+
+
 def build_pair_metrics(pair_name: str, mode: str) -> Dict:
     f1, f2 = extract_flags(pair_name)
     mode_upper = mode.upper()
@@ -106,6 +196,7 @@ def build_pair_metrics(pair_name: str, mode: str) -> Dict:
             "payout_1m": int(live_override["payout_1m"]),
             "payout_5m": int(live_override["payout_5m"]),
             "change_24h": round(float(live_override["change_24h"]), 2),
+            "live_price": None,
             "source": "LIVE_QUOTEX",
         }
 
@@ -126,6 +217,16 @@ def build_pair_metrics(pair_name: str, mode: str) -> Dict:
     if abs(raw_delta) < 0.08:
         raw_delta = 0.24 if seed1 % 2 == 0 else -0.24
 
+    source_label = "MARKET_FEED"
+    live_price_val = None
+
+    if mode_upper == "REAL":
+        api_fx = get_live_real_forex_metrics(pair_name)
+        if api_fx:
+            raw_delta = float(api_fx["change_24h"])
+            source_label = str(api_fx["source"])
+            live_price_val = api_fx.get("live_price")
+
     return {
         "pair": pair_name,
         "flag1": f1,
@@ -133,7 +234,8 @@ def build_pair_metrics(pair_name: str, mode: str) -> Dict:
         "payout_1m": int(payout_1m),
         "payout_5m": int(payout_5m),
         "change_24h": float(round(raw_delta, 2)),
-        "source": "MARKET_FEED",
+        "live_price": live_price_val,
+        "source": source_label,
     }
 
 
@@ -197,7 +299,6 @@ def verify_chart_pair_match(bgr: np.ndarray, selected_pair: str, market_mode: st
         }
 
     h, w = bgr.shape[:2]
-    # Quotex bottom trading bar (e.g. "AUD/JPY 90%") & top chart header
     bot_pair_roi = bgr[max(int(h * 0.70), 0) : max(int(h * 0.85), 60), 0 : max(int(w * 0.60), 120)]
     top_pair_roi = bgr[0 : max(int(h * 0.24), 50), 0 : max(int(w * 0.80), 120)]
 
