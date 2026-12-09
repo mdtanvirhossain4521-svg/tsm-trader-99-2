@@ -1038,11 +1038,14 @@
 
     function syncContextBadges() {
       const pairText = selectedPairObj ? selectedPairObj.pair : "NONE";
+      const livePriceBadge = (selectedPairObj && selectedPairObj.live_price !== null && selectedPairObj.live_price !== undefined)
+        ? ` [${selectedPairObj.live_price}]`
+        : "";
       document.getElementById("termModeBadge").textContent = marketMode;
-      document.getElementById("termPairBadge").textContent = pairText;
+      document.getElementById("termPairBadge").textContent = `${pairText}${livePriceBadge}`;
       document.getElementById("termTfBadge").textContent = tradeTime;
       document.getElementById("anModeLabel").textContent = marketMode;
-      document.getElementById("anPairLabel").textContent = pairText;
+      document.getElementById("anPairLabel").textContent = `${pairText}${livePriceBadge}`;
       document.getElementById("anTfLabel").textContent = tradeTime;
     }
 
@@ -1087,9 +1090,12 @@
         syncContextBadges();
         return;
       }
+      const hasPrice = selectedPairObj.live_price !== null && selectedPairObj.live_price !== undefined;
+      const pricePart = hasPrice ? ` | Live: ${selectedPairObj.live_price}` : "";
+      const srcPart = selectedPairObj.source ? ` (${selectedPairObj.source})` : "";
       document.getElementById("activePairLabel").textContent = selectedPairObj.pair;
       document.getElementById("activeProfitLabel").textContent =
-        `1+ min: ${selectedPairObj.payout_1m}% | 5+ min: ${selectedPairObj.payout_5m}%`;
+        `1+ min: ${selectedPairObj.payout_1m}% | 5+ min: ${selectedPairObj.payout_5m}%${pricePart}${hasPrice ? srcPart : ""}`;
       syncContextBadges();
     }
 
@@ -1115,6 +1121,9 @@
         const isFav = favorites.has(item.pair);
         const isUp = item.change_24h >= 0;
         const changeText = `${isUp ? "↑ +" : "↓ "}${item.change_24h.toFixed(2)}%`;
+        const liveRateHtml = (item.live_price !== null && item.live_price !== undefined)
+          ? `&nbsp;&nbsp;Rate <span class="qx-profit-val" style="color:#39ff14;">${item.live_price}</span>`
+          : "";
 
         const row = document.createElement("div");
         row.className = `qx-row ${isActive ? "active" : ""}`;
@@ -1129,7 +1138,7 @@
               <div class="qx-pair-name">${item.pair}</div>
               <div class="qx-profit-line">
                 Profit 1+ min <span class="qx-profit-val">${item.payout_1m}%</span>
-                &nbsp;&nbsp;5+ min <span class="qx-profit-val">${item.payout_5m}%</span>
+                &nbsp;&nbsp;5+ min <span class="qx-profit-val">${item.payout_5m}%</span>${liveRateHtml}
               </div>
             </div>
           </div>
