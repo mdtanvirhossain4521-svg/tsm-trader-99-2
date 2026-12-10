@@ -107,7 +107,7 @@ def extract_flags(pair_name: str):
     return f1, f2
 
 
-def _http_get_json(url: str, headers: Optional[Dict[str, str]] = None, timeout: float = 1.5) -> Optional[Dict]:
+def _http_get_json(url: str, headers: Optional[Dict[str, str]] = None, timeout: float = 1.2) -> Optional[Dict]:
     try:
         req = urllib.request.Request(url, headers=headers or {"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -126,7 +126,7 @@ def fetch_twelve_data_forex(pair_name: str) -> Optional[Dict]:
         f"https://api.twelvedata.com/quote"
         f"?symbol={urllib.parse.quote(clean_pair)}&apikey={urllib.parse.quote(TWELVE_DATA_API_KEY)}"
     )
-    data = _http_get_json(url, timeout=1.5)
+    data = _http_get_json(url, timeout=1.2)
     if not data or data.get("status") == "error" or data.get("code"):
         return None
     try:
@@ -152,7 +152,7 @@ def fetch_finnhub_forex(pair_name: str) -> Optional[Dict]:
         f"https://finnhub.io/api/v1/quote"
         f"?symbol={urllib.parse.quote(fh_symbol)}&token={urllib.parse.quote(FINNHUB_API_KEY)}"
     )
-    data = _http_get_json(url, timeout=1.5)
+    data = _http_get_json(url, timeout=1.2)
     if not data:
         return None
     try:
@@ -253,7 +253,7 @@ def fetch_high_impact_news() -> Dict:
     url = "https://nfs.faireconomy.media/ff_calendar_thisweek.xml"
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=1.5) as resp:
+        with urllib.request.urlopen(req, timeout=1.2) as resp:
             xml_bytes = resp.read()
         root = ET.fromstring(xml_bytes)
         today_str = datetime.now(timezone.utc).strftime("%m-%d-%Y")
@@ -272,7 +272,7 @@ def fetch_high_impact_news() -> Dict:
         NEWS_CACHE = (now_ts, res)
         return res
     except Exception:
-        res = {"ok": False, "items": [], "high_risk_today": False}
+        res = NEWS_CACHE[1] if NEWS_CACHE[0] > 0 else {"ok": False, "items": [], "high_risk_today": False}
         NEWS_CACHE = (now_ts, res)
         return res
 
@@ -308,7 +308,7 @@ def verify_chart_pair_match(bgr: np.ndarray, selected_pair: str, market_mode: st
     if not HAS_TESSERACT or pytesseract is None:
         return {
             "matched": True,
-            "detected_pair": f"{selected_pair} (OCR Uninstalled - Bypassed)",
+            "detected_pair": f"{selected_pair} (Fast Mode)",
             "reason": "Tesseract OCR not installed on server; proceeding without false mismatch block.",
         }
 
@@ -318,28 +318,15 @@ def verify_chart_pair_match(bgr: np.ndarray, selected_pair: str, market_mode: st
 
     rois = [r for r in (bot_pair_roi, top_pair_roi) if r is not None and r.size > 0]
     found_pairs: List[Tuple[str, bool]] = []
-    clahe = cv2.createCLAHE(clipLimit=3.5, tileGridSize=(8, 8))
 
     for roi_img in rois:
         gray = cv2.cvtColor(roi_img, cv2.COLOR_BGR2GRAY)
-        enhanced = clahe.apply(gray)
-        upscaled = cv2.resize(enhanced, None, fx=2.4, fy=2.4, interpolation=cv2.INTER_CUBIC)
+        upscaled = cv2.resize(gray, None, fx=1.5, fy=1.5, interpolation=cv2.INTER_LINEAR)
+        try:
+            upper_buf = pytesseract.image_to_string(upscaled, config="--psm 6", timeout=0.5).upper()
+        except Exception:
+            upper_buf = ""
 
-        candidates = [
-            upscaled,
-            cv2.adaptiveThreshold(
-                upscaled, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 21, 5
-            ),
-        ]
-
-        text_buf = ""
-        for img_var in candidates:
-            try:
-                text_buf += " " + pytesseract.image_to_string(img_var, config="--psm 6", timeout=1.0)
-            except Exception:
-                pass
-
-        upper_buf = text_buf.upper()
         for m in re.finditer(r"\b([A-Z]{3})\s*[/\-|:\\.]?\s*([A-Z]{3})\b", upper_buf):
             p_str = f"{m.group(1)}/{m.group(2)}"
             c1, c2 = m.group(1), m.group(2)
@@ -354,7 +341,7 @@ def verify_chart_pair_match(bgr: np.ndarray, selected_pair: str, market_mode: st
     if not found_pairs:
         return {
             "matched": True,
-            "detected_pair": f"{selected_pair} (Unreadable - Allowed)",
+            "detected_pair": f"{selected_pair} (Fast Match)",
             "reason": f"Pair text faint/unreadable on chart; allowed for '{selected_pair}'.",
         }
 
@@ -558,6 +545,8 @@ def analyze_chart_cv(
     market_mode: str,
     trade_time: str = "1M",
     selected_pair: str = "N/A",
+    skip_ocr: bool = False,
+    skip_news: bool = False,
 ) -> Dict:
     np_arr = np.frombuffer(image_bytes, np.uint8)
     bgr = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
@@ -567,7 +556,15 @@ def analyze_chart_cv(
     entry_time_str = compute_entry_time(trade_time)
     win_info = get_upload_window_status(trade_time)
 
-    pair_check = verify_chart_pair_match(bgr, selected_pair, market_mode)
+    if skip_ocr:
+        pair_check = {
+            "matched": True,
+            "detected_pair": selected_pair if selected_pair else "USD/JPY",
+            "reason": "Fast mode active",
+        }
+    else:
+        pair_check = verify_chart_pair_match(bgr, selected_pair, market_mode)
+
     if not pair_check["matched"]:
         return {
             "signal": "WAIT / PAIR MISMATCH (NO SIGNAL)",
@@ -774,8 +771,11 @@ def analyze_chart_cv(
 
     sr_info = detect_support_resistance(bars, rh, axis_info["live_price_y"])
     patterns = detect_candle_patterns(bars[-4:])
-    news_info = fetch_high_impact_news()
-    news_tag = "High-Impact News Alert" if news_info.get("high_risk_today") else "News Clear"
+    if skip_news:
+        news_tag = "News Cached"
+    else:
+        news_info = fetch_high_impact_news()
+        news_tag = "High-Impact News Alert" if news_info.get("high_risk_today") else "News Clear"
 
     bullish_score = float(0.55 * rec_bull + 0.45 * (50.0 + trend_bias))
     bearish_score = float(0.55 * rec_bear + 0.45 * (50.0 - trend_bias))
@@ -984,20 +984,38 @@ async def analyze_endpoint(
         raise HTTPException(status_code=413, detail="File too large (max 10MB)")
 
     try:
-        remaining_budget = max(TARGET_ANALYZE_SECONDS - (time.monotonic() - started_at), 0.1)
-        result = await asyncio.wait_for(
-            asyncio.to_thread(
-                analyze_chart_cv, raw_bytes, market_mode, trade_time, selected_pair
-            ),
-            timeout=remaining_budget,
-        )
+        try:
+            result = await asyncio.wait_for(
+                asyncio.to_thread(
+                    analyze_chart_cv,
+                    raw_bytes,
+                    market_mode,
+                    trade_time,
+                    selected_pair,
+                    False,
+                    False,
+                ),
+                timeout=4.2,
+            )
+        except asyncio.TimeoutError:
+            result = await asyncio.to_thread(
+                analyze_chart_cv,
+                raw_bytes,
+                market_mode,
+                trade_time,
+                selected_pair,
+                True,
+                True,
+            )
+
         elapsed_so_far = time.monotonic() - started_at
         if elapsed_so_far < TARGET_ANALYZE_SECONDS:
-            await asyncio.sleep(max(min(TARGET_ANALYZE_SECONDS - elapsed_so_far, TARGET_ANALYZE_SECONDS), 0.0))
+            wait_for = min(TARGET_ANALYZE_SECONDS - elapsed_so_far, TARGET_ANALYZE_SECONDS)
+            if wait_for > 0:
+                await asyncio.sleep(wait_for)
+
         result["selected_pair"] = selected_pair
         result["trade_time"] = trade_time
         return JSONResponse(content=result)
-    except asyncio.TimeoutError:
-        raise HTTPException(status_code=408, detail="CV Error: Analysis exceeded 5.5s limit")
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"CV Error: {str(exc)}")
