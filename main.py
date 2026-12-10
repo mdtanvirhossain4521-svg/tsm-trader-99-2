@@ -2,7 +2,9 @@ import os
 import re
 import cv2
 import json
+import time
 import hashlib
+import asyncio
 import urllib.parse
 import urllib.request
 import numpy as np
@@ -29,6 +31,7 @@ FINNHUB_API_KEY = os.environ.get("FINNHUB_API_KEY", "").strip()
 
 ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+TARGET_ANALYZE_SECONDS = 5.5
 
 if os.path.isdir("static"):
     app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -69,6 +72,8 @@ REAL_PAIRS: List[str] = [
 LIVE_PAYOUTS: Dict[str, Dict[str, Dict[str, float]]] = {"OTC": {}, "REAL": {}}
 FOREX_API_CACHE: Dict[str, Tuple[float, Dict]] = {}
 FOREX_CACHE_TTL_SEC = 45.0
+NEWS_CACHE: Tuple[float, Dict] = (0.0, {"ok": False, "items": [], "high_risk_today": False})
+NEWS_CACHE_TTL_SEC = 60.0
 
 
 class AuthPayload(BaseModel):
@@ -102,7 +107,7 @@ def extract_flags(pair_name: str):
     return f1, f2
 
 
-def _http_get_json(url: str, headers: Optional[Dict[str, str]] = None, timeout: int = 5) -> Optional[Dict]:
+def _http_get_json(url: str, headers: Optional[Dict[str, str]] = None, timeout: float = 1.5) -> Optional[Dict]:
     try:
         req = urllib.request.Request(url, headers=headers or {"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -121,7 +126,7 @@ def fetch_twelve_data_forex(pair_name: str) -> Optional[Dict]:
         f"https://api.twelvedata.com/quote"
         f"?symbol={urllib.parse.quote(clean_pair)}&apikey={urllib.parse.quote(TWELVE_DATA_API_KEY)}"
     )
-    data = _http_get_json(url)
+    data = _http_get_json(url, timeout=1.5)
     if not data or data.get("status") == "error" or data.get("code"):
         return None
     try:
@@ -147,7 +152,7 @@ def fetch_finnhub_forex(pair_name: str) -> Optional[Dict]:
         f"https://finnhub.io/api/v1/quote"
         f"?symbol={urllib.parse.quote(fh_symbol)}&token={urllib.parse.quote(FINNHUB_API_KEY)}"
     )
-    data = _http_get_json(url)
+    data = _http_get_json(url, timeout=1.5)
     if not data:
         return None
     try:
@@ -240,10 +245,15 @@ def build_pair_metrics(pair_name: str, mode: str) -> Dict:
 
 
 def fetch_high_impact_news() -> Dict:
+    global NEWS_CACHE
+    now_ts = datetime.now(timezone.utc).timestamp()
+    if (now_ts - NEWS_CACHE[0]) < NEWS_CACHE_TTL_SEC:
+        return NEWS_CACHE[1]
+
     url = "https://nfs.faireconomy.media/ff_calendar_thisweek.xml"
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=5) as resp:
+        with urllib.request.urlopen(req, timeout=1.5) as resp:
             xml_bytes = resp.read()
         root = ET.fromstring(xml_bytes)
         today_str = datetime.now(timezone.utc).strftime("%m-%d-%Y")
@@ -258,9 +268,13 @@ def fetch_high_impact_news() -> Dict:
                 alerts.append(f"[{currency}] {title} ({ev_time})")
                 if len(alerts) >= 4:
                     break
-        return {"ok": True, "items": alerts, "high_risk_today": len(alerts) > 0}
+        res = {"ok": True, "items": alerts, "high_risk_today": len(alerts) > 0}
+        NEWS_CACHE = (now_ts, res)
+        return res
     except Exception:
-        return {"ok": False, "items": [], "high_risk_today": False}
+        res = {"ok": False, "items": [], "high_risk_today": False}
+        NEWS_CACHE = (now_ts, res)
+        return res
 
 
 def normalize_pair_token(raw: str) -> Tuple[str, bool]:
@@ -309,25 +323,21 @@ def verify_chart_pair_match(bgr: np.ndarray, selected_pair: str, market_mode: st
     for roi_img in rois:
         gray = cv2.cvtColor(roi_img, cv2.COLOR_BGR2GRAY)
         enhanced = clahe.apply(gray)
-        upscaled = cv2.resize(enhanced, None, fx=3.2, fy=3.2, interpolation=cv2.INTER_CUBIC)
+        upscaled = cv2.resize(enhanced, None, fx=2.4, fy=2.4, interpolation=cv2.INTER_CUBIC)
 
         candidates = [
             upscaled,
             cv2.adaptiveThreshold(
                 upscaled, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 21, 5
             ),
-            cv2.adaptiveThreshold(
-                upscaled, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 21, 5
-            ),
         ]
 
         text_buf = ""
         for img_var in candidates:
-            for psm in ("--psm 6", "--psm 11"):
-                try:
-                    text_buf += " " + pytesseract.image_to_string(img_var, config=psm)
-                except Exception:
-                    pass
+            try:
+                text_buf += " " + pytesseract.image_to_string(img_var, config="--psm 6", timeout=1.0)
+            except Exception:
+                pass
 
         upper_buf = text_buf.upper()
         for m in re.finditer(r"\b([A-Z]{3})\s*[/\-|:\\.]?\s*([A-Z]{3})\b", upper_buf):
@@ -337,6 +347,9 @@ def verify_chart_pair_match(bgr: np.ndarray, selected_pair: str, market_mode: st
                 ctx = upper_buf[max(0, m.start() - 14) : min(len(upper_buf), m.end() + 14)]
                 is_otc = "OTC" in ctx
                 found_pairs.append((p_str, is_otc))
+
+        if found_pairs:
+            break
 
     if not found_pairs:
         return {
@@ -695,10 +708,10 @@ def analyze_chart_cv(
 
     if norm_slope > 0.22:
         trend = "Bullish Uptrend"
-        trend_bias = float(min(norm_slope * 10.5, 16.0))
+        trend_bias = float(min(norm_slope * 11.5, 18.0))
     elif norm_slope < -0.22:
         trend = "Bearish Downtrend"
-        trend_bias = float(max(norm_slope * 10.5, -16.0))
+        trend_bias = float(max(norm_slope * 11.5, -18.0))
     else:
         trend = "Sideways / Choppy"
         trend_bias = 0.0
@@ -764,8 +777,8 @@ def analyze_chart_cv(
     news_info = fetch_high_impact_news()
     news_tag = "High-Impact News Alert" if news_info.get("high_risk_today") else "News Clear"
 
-    bullish_score = float(0.65 * rec_bull + 0.35 * (50.0 + trend_bias))
-    bearish_score = float(0.65 * rec_bear + 0.35 * (50.0 - trend_bias))
+    bullish_score = float(0.55 * rec_bull + 0.45 * (50.0 + trend_bias))
+    bearish_score = float(0.55 * rec_bear + 0.45 * (50.0 - trend_bias))
 
     for p in patterns:
         if "Bullish" in p or "3 White" in p:
@@ -774,19 +787,27 @@ def analyze_chart_cv(
             bearish_score += 5.0
 
     if sr_info["near_resistance"]:
-        bearish_score += 2.0 if trend == "Bullish Uptrend" else 5.5
+        bearish_score += 1.5 if trend == "Bullish Uptrend" else 5.5
     elif sr_info["near_support"]:
-        bullish_score += 2.0 if trend == "Bearish Downtrend" else 5.5
+        bullish_score += 1.5 if trend == "Bearish Downtrend" else 5.5
 
     strong_last_bear = last_bar["color"] == "bear" and last_body >= avg_body * 1.15
     strong_last_bull = last_bar["color"] == "bull" and last_body >= avg_body * 1.15
 
     if strong_last_bear:
-        bearish_score += 8.0
-        bullish_score -= 6.0
+        if trend == "Bullish Uptrend":
+            bearish_score += 2.0
+            bullish_score -= 1.0
+        else:
+            bearish_score += 8.0
+            bullish_score -= 6.0
     elif strong_last_bull:
-        bullish_score += 8.0
-        bearish_score -= 6.0
+        if trend == "Bearish Downtrend":
+            bullish_score += 2.0
+            bearish_score -= 1.0
+        else:
+            bullish_score += 8.0
+            bearish_score -= 6.0
 
     bullish_score = float(max(bullish_score, 5.0))
     bearish_score = float(max(bearish_score, 5.0))
@@ -796,7 +817,7 @@ def analyze_chart_cv(
     bear_pct = float(round((bearish_score / total_score) * 100.0, 1))
     edge = float(abs(bull_pct - bear_pct))
 
-    if edge < 5.0:
+    if edge < 4.5:
         signal = "WAIT / BALANCED FLOW"
         signal_type = "wait"
         next_color = "WAIT (BALANCED)"
@@ -948,6 +969,7 @@ async def analyze_endpoint(
     x_access_key: Optional[str] = Header(default=None),
 ):
     verify_key(x_access_key)
+    started_at = time.monotonic()
     filename = (file.filename or "chart.png").lower()
     ext = os.path.splitext(filename)[1]
     content_type = (file.content_type or "").lower()
@@ -962,9 +984,20 @@ async def analyze_endpoint(
         raise HTTPException(status_code=413, detail="File too large (max 10MB)")
 
     try:
-        result = analyze_chart_cv(raw_bytes, market_mode, trade_time, selected_pair)
+        remaining_budget = max(TARGET_ANALYZE_SECONDS - (time.monotonic() - started_at), 0.1)
+        result = await asyncio.wait_for(
+            asyncio.to_thread(
+                analyze_chart_cv, raw_bytes, market_mode, trade_time, selected_pair
+            ),
+            timeout=remaining_budget,
+        )
+        elapsed_so_far = time.monotonic() - started_at
+        if elapsed_so_far < TARGET_ANALYZE_SECONDS:
+            await asyncio.sleep(max(min(TARGET_ANALYZE_SECONDS - elapsed_so_far, TARGET_ANALYZE_SECONDS), 0.0))
         result["selected_pair"] = selected_pair
         result["trade_time"] = trade_time
         return JSONResponse(content=result)
+    except asyncio.TimeoutError:
+        raise HTTPException(status_code=408, detail="CV Error: Analysis exceeded 5.5s limit")
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"CV Error: {str(exc)}")
