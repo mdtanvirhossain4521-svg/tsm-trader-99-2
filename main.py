@@ -774,9 +774,9 @@ def analyze_chart_cv(
             bearish_score += 5.0
 
     if sr_info["near_resistance"]:
-        bearish_score += 5.5
+        bearish_score += 2.0 if trend == "Bullish Uptrend" else 5.5
     elif sr_info["near_support"]:
-        bullish_score += 5.5
+        bullish_score += 2.0 if trend == "Bearish Downtrend" else 5.5
 
     strong_last_bear = last_bar["color"] == "bear" and last_body >= avg_body * 1.15
     strong_last_bull = last_bar["color"] == "bull" and last_body >= avg_body * 1.15
@@ -796,28 +796,42 @@ def analyze_chart_cv(
     bear_pct = float(round((bearish_score / total_score) * 100.0, 1))
     edge = float(abs(bull_pct - bear_pct))
 
-    if edge < 3.0:
+    if edge < 5.0:
         signal = "WAIT / BALANCED FLOW"
         signal_type = "wait"
         next_color = "WAIT (BALANCED)"
         anim_color = "wait"
         confidence = float(round(min(54.0 + edge * 0.5, 60.0), 1))
     elif bull_pct > bear_pct:
-        signal = "BUY (CALL)"
-        signal_type = "buy"
-        next_color = "GREEN (UP / BULLISH)"
-        anim_color = "green"
-        aligned = (trend == "Bullish Uptrend") and (last_bar["color"] == "bull")
-        cap = 84.0 if aligned else 74.0
-        confidence = float(round(min(59.0 + edge * 0.6, cap), 1))
+        if trend == "Bearish Downtrend":
+            signal = "WAIT / COUNTER-TREND BLOCKED (DOWN TREND)"
+            signal_type = "wait"
+            next_color = "WAIT (TREND FILTER)"
+            anim_color = "wait"
+            confidence = float(round(min(55.0 + edge * 0.4, 62.0), 1))
+        else:
+            signal = "BUY (CALL)"
+            signal_type = "buy"
+            next_color = "GREEN (UP / BULLISH)"
+            anim_color = "green"
+            aligned = (trend == "Bullish Uptrend") and (last_bar["color"] == "bull")
+            cap = 84.0 if aligned else 74.0
+            confidence = float(round(min(59.0 + edge * 0.6, cap), 1))
     else:
-        signal = "SELL (PUT)"
-        signal_type = "sell"
-        next_color = "RED (DOWN / BEARISH)"
-        anim_color = "red"
-        aligned = (trend == "Bearish Downtrend") and (last_bar["color"] == "bear")
-        cap = 84.0 if aligned else 74.0
-        confidence = float(round(min(59.0 + edge * 0.6, cap), 1))
+        if trend == "Bullish Uptrend":
+            signal = "WAIT / COUNTER-TREND BLOCKED (UP TREND)"
+            signal_type = "wait"
+            next_color = "WAIT (TREND FILTER)"
+            anim_color = "wait"
+            confidence = float(round(min(55.0 + edge * 0.4, 62.0), 1))
+        else:
+            signal = "SELL (PUT)"
+            signal_type = "sell"
+            next_color = "RED (DOWN / BEARISH)"
+            anim_color = "red"
+            aligned = (trend == "Bearish Downtrend") and (last_bar["color"] == "bear")
+            cap = 84.0 if aligned else 74.0
+            confidence = float(round(min(59.0 + edge * 0.6, cap), 1))
 
     pattern_summary = ", ".join(patterns) if patterns else "Standard Price Action"
     full_pattern_text = (
