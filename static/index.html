@@ -775,7 +775,7 @@
         <div class="input-group">
           <label for="passInput">ENTER ACCESS PASSWORD</label>
           <input type="password" id="passInput" placeholder="••••••••••••" />
-          <button class="btn-3d" id="unlockBtn">UNLOCK ANALYZER</button>
+          <button type="button" class="btn-3d" id="unlockBtn">UNLOCK ANALYZER</button>
           <div id="authError" class="err-banner hidden"></div>
         </div>
       </div>
@@ -939,7 +939,6 @@
             <div style="font-size:16px;">AI Confidence Score: <b id="resConf">75.0%</b></div>
           </div>
 
-          <!-- Animated Next Candle Projection -->
           <div id="nextCandleAnimBox" class="metric-card" style="margin-top:12px;display:flex;align-items:center;gap:16px;">
             <div style="width:78px;height:132px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(3,8,5,0.85);border:1px dashed rgba(57,255,20,0.45);border-radius:10px;overflow:hidden;flex-shrink:0;">
               <div id="nextUpperWick" style="width:3px;height:14px;background:#39ff14;border-radius:2px;transition:all 0.35s ease;animation:nextWickAnim 1.1s ease-in-out infinite;"></div>
@@ -998,17 +997,38 @@
   </nav>
 
   <script>
+    const FALLBACK_PAIRS = {
+      OTC: [
+        { pair: "USD/BDT (OTC)", flag1: "us", flag2: "bd", payout_1m: 82, payout_5m: 82, change_24h: 1.66 },
+        { pair: "USD/BRL (OTC)", flag1: "us", flag2: "br", payout_1m: 92, payout_5m: 93, change_24h: 1.91 },
+        { pair: "USD/INR (OTC)", flag1: "us", flag2: "in", payout_1m: 89, payout_5m: 88, change_24h: 2.31 },
+        { pair: "EUR/USD (OTC)", flag1: "eu", flag2: "us", payout_1m: 86, payout_5m: 85, change_24h: 0.54 },
+        { pair: "GBP/USD (OTC)", flag1: "gb", flag2: "us", payout_1m: 85, payout_5m: 84, change_24h: -0.32 },
+        { pair: "USD/JPY (OTC)", flag1: "us", flag2: "jp", payout_1m: 84, payout_5m: 83, change_24h: 0.78 },
+        { pair: "AUD/CAD (OTC)", flag1: "au", flag2: "ca", payout_1m: 81, payout_5m: 80, change_24h: -0.45 },
+        { pair: "USD/ARS (OTC)", flag1: "us", flag2: "ar", payout_1m: 90, payout_5m: 89, change_24h: 1.12 }
+      ],
+      REAL: [
+        { pair: "EUR/USD", flag1: "eu", flag2: "us", payout_1m: 84, payout_5m: 83, change_24h: 0.42 },
+        { pair: "GBP/USD", flag1: "gb", flag2: "us", payout_1m: 83, payout_5m: 82, change_24h: -0.28 },
+        { pair: "USD/JPY", flag1: "us", flag2: "jp", payout_1m: 82, payout_5m: 81, change_24h: 0.65 },
+        { pair: "AUD/USD", flag1: "au", flag2: "us", payout_1m: 80, payout_5m: 79, change_24h: 0.19 },
+        { pair: "USD/CAD", flag1: "us", flag2: "ca", payout_1m: 81, payout_5m: 80, change_24h: -0.15 },
+        { pair: "USD/CHF", flag1: "us", flag2: "ch", payout_1m: 80, payout_5m: 79, change_24h: 0.31 },
+        { pair: "EUR/GBP", flag1: "eu", flag2: "gb", payout_1m: 79, payout_5m: 78, change_24h: -0.12 },
+        { pair: "EUR/JPY", flag1: "eu", flag2: "jp", payout_1m: 82, payout_5m: 81, change_24h: 0.73 }
+      ]
+    };
+
     let accessKey = "";
     let marketMode = "OTC";
     let tradeTime = localStorage.getItem("tsm_trade_time") || "1M";
-    let currentPairs = [];
-    let selectedPairObj = null;
+    let currentPairs = [...FALLBACK_PAIRS.OTC];
+    let selectedPairObj = currentPairs[0] || null;
     let sortByProfit = false;
     let onlyFavs = false;
     let favorites = new Set(JSON.parse(localStorage.getItem("tsm_fav_pairs") || "[]"));
     let marketRequestSeq = 0;
-    let activeMarketController = null;
-    let isLoadingMarkets = false;
 
     function applyTradeTimeUI() {
       document.querySelectorAll(".tf-btn-3d").forEach((btn) => {
@@ -1122,8 +1142,8 @@
       list.forEach((item) => {
         const isActive = selectedPairObj && selectedPairObj.pair === item.pair;
         const isFav = favorites.has(item.pair);
-        const isUp = item.change_24h >= 0;
-        const changeText = `${isUp ? "↑ +" : "↓ "}${item.change_24h.toFixed(2)}%`;
+        const isUp = Number(item.change_24h || 0) >= 0;
+        const changeText = `${isUp ? "↑ +" : "↓ "}${Number(item.change_24h || 0).toFixed(2)}%`;
         const liveRateHtml = (item.live_price !== null && item.live_price !== undefined)
           ? `&nbsp;&nbsp;Rate <span class="qx-profit-val" style="color:#39ff14;">${item.live_price}</span>`
           : "";
@@ -1166,50 +1186,48 @@
       });
     }
 
-    async function loadMarkets(mode) {
-      if (!accessKey) return;
-      const reqId = ++marketRequestSeq;
-      const targetMode = String(mode || "OTC").toUpperCase();
+    function applyPairsToState(modeKey, pairsArray) {
+      const normalizedMode = String(modeKey || "OTC").toUpperCase();
+      const safeList = (Array.isArray(pairsArray) && pairsArray.length > 0)
+        ? pairsArray
+        : (FALLBACK_PAIRS[normalizedMode] || FALLBACK_PAIRS.OTC);
 
-      if (activeMarketController) {
-        activeMarketController.abort();
+      currentPairs = safeList;
+      if (currentPairs.length > 0) {
+        const samePair = currentPairs.find(p => selectedPairObj && p.pair === selectedPairObj.pair);
+        selectedPairObj = samePair || currentPairs[0];
+      } else {
+        selectedPairObj = null;
       }
-      const controller = new AbortController();
-      activeMarketController = controller;
-      isLoadingMarkets = true;
+      updateSelectedHeader();
+      renderPairsList();
+    }
 
-      const timerId = setTimeout(() => controller.abort(), 5000);
+    async function loadMarkets(mode) {
+      const targetMode = String(mode || "OTC").toUpperCase();
+      const reqId = ++marketRequestSeq;
+
+      applyPairsToState(targetMode, FALLBACK_PAIRS[targetMode] || FALLBACK_PAIRS.OTC);
+
+      if (!accessKey) return;
 
       try {
         const res = await fetch(`/api/markets?mode=${encodeURIComponent(targetMode)}&_t=${Date.now()}`, {
           cache: "no-store",
-          signal: controller.signal,
           headers: { "X-Access-Key": accessKey }
         });
         if (!res.ok) return;
         const data = await res.json();
         if (reqId !== marketRequestSeq || targetMode !== marketMode.toUpperCase()) return;
-
-        currentPairs = Array.isArray(data.pairs) ? data.pairs : [];
-        if (currentPairs.length > 0) {
-          const samePair = currentPairs.find(p => selectedPairObj && p.pair === selectedPairObj.pair);
-          selectedPairObj = samePair || currentPairs[0];
-        } else {
-          selectedPairObj = null;
+        if (Array.isArray(data.pairs) && data.pairs.length > 0) {
+          applyPairsToState(targetMode, data.pairs);
         }
-        updateSelectedHeader();
-        renderPairsList();
       } catch (e) {
-      } finally {
-        clearTimeout(timerId);
-        if (reqId === marketRequestSeq) {
-          isLoadingMarkets = false;
-        }
       }
     }
 
     setInterval(() => {
-      if (accessKey && !isLoadingMarkets) loadMarkets(marketMode);
+      if (accessKey) loadMarkets(marketMode);
     }, 10000);
 
     document.getElementById("pairSearch").addEventListener("input", renderPairsList);
@@ -1267,7 +1285,6 @@
 
     function applyMarketModeInstantUI(nextMode) {
       marketMode = nextMode;
-      currentPairs = [];
       selectedPairObj = null;
       if (nextMode === "OTC") {
         otcBtn.classList.add("active-mode");
@@ -1281,8 +1298,7 @@
         newsBanner.classList.remove("hidden");
         newsBanner.textContent = "Fetching live economic calendar...";
       }
-      updateSelectedHeader();
-      renderPairsList();
+      applyPairsToState(nextMode, FALLBACK_PAIRS[nextMode] || FALLBACK_PAIRS.OTC);
     }
 
     otcBtn.addEventListener("click", () => {
@@ -1294,17 +1310,14 @@
       applyMarketModeInstantUI("REAL");
       loadMarkets("REAL");
 
-      const newsController = new AbortController();
-      const newsTimer = setTimeout(() => newsController.abort(), 3000);
+      if (!accessKey) return;
 
       fetch(`/api/news?_t=${Date.now()}`, {
         cache: "no-store",
-        signal: newsController.signal,
         headers: { "X-Access-Key": accessKey }
       })
         .then(r => r.ok ? r.json() : null)
         .then(data => {
-          clearTimeout(newsTimer);
           if (marketMode !== "REAL" || !data) return;
           if (data.ok && data.items && data.items.length > 0) {
             newsBanner.textContent = "High-Impact News Alert (REAL Market): " + data.items.join(" | ");
@@ -1313,7 +1326,6 @@
           }
         })
         .catch(() => {
-          clearTimeout(newsTimer);
           if (marketMode === "REAL") {
             newsBanner.textContent = "REAL Market News Status: Unable to reach news feed.";
           }
