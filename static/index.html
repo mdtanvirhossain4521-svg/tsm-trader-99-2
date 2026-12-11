@@ -912,7 +912,7 @@
 
         <div class="upload-zone" id="dropZone">
           <div style="font-size:16px;color:var(--neon);margin-bottom:6px;">[ CLICK TO UPLOAD CHART SCREENSHOT ]</div>
-          <div style="font-size:12px;color:#9ab8a3;">Supports PNG, JPG, WEBP</div>
+          <div style="font-size:12px;color:#9ab8a3;">Supports PNG, JPG, WEBP (Auto-optimized for fast scan)</div>
           <input type="file" id="chartInput" accept="image/png,image/jpeg,image/webp" class="hidden" />
         </div>
 
@@ -924,6 +924,7 @@
             <div id="scanBadge" class="scan-hud-tag">SCANNING CHART • 1/5 CANDLES</div>
           </div>
           <div id="scanStatusText" style="margin-top:8px;font-size:12.5px;color:var(--neon-soft);">Initializing 5.5s multi-layer vision scan...</div>
+          <div id="scanErrorBanner" class="err-banner hidden"></div>
           <div id="progressWrap" class="progress-wrap">
             <div id="progressBar" class="progress-bar"></div>
           </div>
@@ -1222,8 +1223,7 @@
         if (Array.isArray(data.pairs) && data.pairs.length > 0) {
           applyPairsToState(targetMode, data.pairs);
         }
-      } catch (e) {
-      }
+      } catch (e) {}
     }
 
     setInterval(() => {
@@ -1376,6 +1376,43 @@
       bodyEl.style.animation = "nextCandleAnim 1.3s ease-in-out infinite";
     }
 
+    async function prepareImageForUpload(file, maxWidth = 960, quality = 0.8) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          let targetW = img.width || maxWidth;
+          let targetH = img.height || maxWidth;
+          if (targetW > maxWidth) {
+            targetH = Math.round((targetH * maxWidth) / targetW);
+            targetW = maxWidth;
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+          canvas.toBlob(
+            (blob) => {
+              if (blob) {
+                resolve(new File([blob], "chart_scan.jpg", { type: "image/jpeg" }));
+              } else {
+                resolve(file);
+              }
+            },
+            "image/jpeg",
+            quality
+          );
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          resolve(file);
+        };
+        img.src = url;
+      });
+    }
+
     const dropZone = document.getElementById("dropZone");
     const chartInput = document.getElementById("chartInput");
     dropZone.addEventListener("click", () => chartInput.click());
@@ -1384,18 +1421,13 @@
       chartInput.value = "";
       document.getElementById("scanSection").classList.add("hidden");
       document.getElementById("resultSection").classList.add("hidden");
+      document.getElementById("scanErrorBanner").classList.add("hidden");
       document.getElementById("progressBar").style.width = "0%";
     });
 
     chartInput.addEventListener("change", async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        document.getElementById("chartPreview").src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
+      const rawFile = e.target.files[0];
+      if (!rawFile) return;
 
       const scanSection = document.getElementById("scanSection");
       const resultSection = document.getElementById("resultSection");
@@ -1405,33 +1437,55 @@
       const progressWrap = document.getElementById("progressWrap");
       const progressBar = document.getElementById("progressBar");
       const scanStatusText = document.getElementById("scanStatusText");
+      const scanErrorBanner = document.getElementById("scanErrorBanner");
 
       scanSection.classList.remove("hidden");
       resultSection.classList.add("hidden");
+      scanErrorBanner.classList.add("hidden");
       scanGrid.classList.remove("hidden");
       scanBeam.classList.remove("hidden");
       progressWrap.classList.remove("hidden");
+      scanStatusText.textContent = ">_ Optimizing screenshot for fast vision scan...";
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        document.getElementById("chartPreview").src = ev.target.result;
+      };
+      reader.readAsDataURL(rawFile);
+
+      const uploadFile = await prepareImageForUpload(rawFile, 960, 0.8);
 
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", uploadFile);
       formData.append("market_mode", marketMode);
       formData.append("selected_pair", selectedPairObj ? selectedPairObj.pair : "N/A");
       formData.append("trade_time", tradeTime);
 
+      const controller = new AbortController();
+      const reqTimeout = setTimeout(() => controller.abort(), 12000);
+
       const apiPromise = fetch("/api/analyze", {
         method: "POST",
+        signal: controller.signal,
         headers: { "X-Access-Key": accessKey },
         body: formData
       }).then(async (r) => {
+        clearTimeout(reqTimeout);
         if (!r.ok) {
-          let errMsg = "Analysis failed";
+          let errMsg = "CV Error: Server failed to process image";
           try {
             const errData = await r.json();
-            if (errData && errData.detail) errMsg = errData.detail;
+            if (errData && errData.detail) errMsg = `CV Error: ${errData.detail}`;
           } catch (_) {}
           throw new Error(errMsg);
         }
         return r.json();
+      }).catch((err) => {
+        clearTimeout(reqTimeout);
+        if (err && err.name === "AbortError") {
+          throw new Error("CV Error: Request timed out on server. Try again.");
+        }
+        throw new Error(err && err.message ? err.message : "CV Error: Network or vision error");
       });
 
       const SCAN_MS = 5500;
@@ -1525,7 +1579,10 @@
         scanGrid.classList.add("hidden");
         scanBeam.classList.add("hidden");
         progressWrap.classList.add("hidden");
-        scanStatusText.textContent = err.message || "Image processing failed. Please try another screenshot.";
+        scanBadge.textContent = "SCAN FAILED";
+        scanStatusText.textContent = "Analysis stopped due to an error.";
+        scanErrorBanner.textContent = err.message || "CV Error: Server failed to process image";
+        scanErrorBanner.classList.remove("hidden");
       }
     });
   </script>
