@@ -1006,6 +1006,7 @@
     let sortByProfit = false;
     let onlyFavs = false;
     let favorites = new Set(JSON.parse(localStorage.getItem("tsm_fav_pairs") || "[]"));
+    let marketRequestSeq = 0;
 
     function applyTradeTimeUI() {
       document.querySelectorAll(".tf-btn-3d").forEach((btn) => {
@@ -1164,12 +1165,15 @@
     }
 
     async function loadMarkets(mode) {
+      const reqId = ++marketRequestSeq;
+      const targetMode = String(mode || "OTC").toUpperCase();
       try {
-        const res = await fetch(`/api/markets?mode=${encodeURIComponent(mode)}`, {
+        const res = await fetch(`/api/markets?mode=${encodeURIComponent(targetMode)}`, {
           headers: { "X-Access-Key": accessKey }
         });
         if (!res.ok) return;
         const data = await res.json();
+        if (reqId !== marketRequestSeq || targetMode !== marketMode.toUpperCase()) return;
         currentPairs = data.pairs || [];
         if (currentPairs.length > 0) {
           const samePair = currentPairs.find(p => selectedPairObj && p.pair === selectedPairObj.pair);
@@ -1217,6 +1221,7 @@
         const data = await res.json();
         accessKey = data.token;
         applyTradeTimeUI();
+        syncContextBadges();
         document.getElementById("authScreen").classList.add("hidden");
         document.getElementById("workspaceScreen").classList.remove("hidden");
         document.getElementById("bottomDock").classList.remove("hidden");
@@ -1263,13 +1268,16 @@
           headers: { "X-Access-Key": accessKey }
         });
         const data = await res.json();
+        if (marketMode !== "REAL") return;
         if (data.ok && data.items && data.items.length > 0) {
           newsBanner.textContent = "High-Impact News Alert (REAL Market): " + data.items.join(" | ");
         } else {
           newsBanner.textContent = "REAL Market News Status: No live high-impact alert fetched or feed unavailable.";
         }
       } catch (e) {
-        newsBanner.textContent = "REAL Market News Status: Unable to reach news feed.";
+        if (marketMode === "REAL") {
+          newsBanner.textContent = "REAL Market News Status: Unable to reach news feed.";
+        }
       }
     });
 
@@ -1379,7 +1387,21 @@
       const startTime = performance.now();
 
       await new Promise((resolve) => {
+        let settled = false;
+        apiPromise.then(() => {
+          if ((performance.now() - startTime) >= SCAN_MS && !settled) {
+            settled = true;
+            resolve();
+          }
+        }).catch(() => {
+          if (!settled) {
+            settled = true;
+            resolve();
+          }
+        });
+
         function tick(now) {
+          if (settled) return;
           const elapsed = now - startTime;
           const pct = Math.min((elapsed / SCAN_MS) * 100, 100);
           progressBar.style.width = `${pct}%`;
@@ -1404,6 +1426,7 @@
           if (elapsed < SCAN_MS) {
             requestAnimationFrame(tick);
           } else {
+            settled = true;
             resolve();
           }
         }
