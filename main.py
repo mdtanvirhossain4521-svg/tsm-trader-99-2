@@ -995,24 +995,22 @@ async def analyze_endpoint(
                     False,
                     False,
                 ),
-                timeout=4.2,
+                timeout=4.0,
             )
         except asyncio.TimeoutError:
-            result = await asyncio.to_thread(
-                analyze_chart_cv,
-                raw_bytes,
-                market_mode,
-                trade_time,
-                selected_pair,
-                True,
-                True,
+            rem = max(TARGET_ANALYZE_SECONDS - (time.monotonic() - started_at) - 0.3, 0.2)
+            result = await asyncio.wait_for(
+                asyncio.to_thread(
+                    analyze_chart_cv,
+                    raw_bytes,
+                    market_mode,
+                    trade_time,
+                    selected_pair,
+                    True,
+                    True,
+                ),
+                timeout=rem,
             )
-
-        elapsed_so_far = time.monotonic() - started_at
-        if elapsed_so_far < TARGET_ANALYZE_SECONDS:
-            wait_for = min(TARGET_ANALYZE_SECONDS - elapsed_so_far, TARGET_ANALYZE_SECONDS)
-            if wait_for > 0:
-                await asyncio.sleep(wait_for)
 
         result["selected_pair"] = selected_pair
         result["trade_time"] = trade_time
