@@ -1007,6 +1007,8 @@
     let onlyFavs = false;
     let favorites = new Set(JSON.parse(localStorage.getItem("tsm_fav_pairs") || "[]"));
     let marketRequestSeq = 0;
+    let activeMarketController = null;
+    let isLoadingMarkets = false;
 
     function applyTradeTimeUI() {
       document.querySelectorAll(".tf-btn-3d").forEach((btn) => {
@@ -1165,16 +1167,30 @@
     }
 
     async function loadMarkets(mode) {
+      if (!accessKey) return;
       const reqId = ++marketRequestSeq;
       const targetMode = String(mode || "OTC").toUpperCase();
+
+      if (activeMarketController) {
+        activeMarketController.abort();
+      }
+      const controller = new AbortController();
+      activeMarketController = controller;
+      isLoadingMarkets = true;
+
+      const timerId = setTimeout(() => controller.abort(), 5000);
+
       try {
-        const res = await fetch(`/api/markets?mode=${encodeURIComponent(targetMode)}`, {
+        const res = await fetch(`/api/markets?mode=${encodeURIComponent(targetMode)}&_t=${Date.now()}`, {
+          cache: "no-store",
+          signal: controller.signal,
           headers: { "X-Access-Key": accessKey }
         });
         if (!res.ok) return;
         const data = await res.json();
         if (reqId !== marketRequestSeq || targetMode !== marketMode.toUpperCase()) return;
-        currentPairs = data.pairs || [];
+
+        currentPairs = Array.isArray(data.pairs) ? data.pairs : [];
         if (currentPairs.length > 0) {
           const samePair = currentPairs.find(p => selectedPairObj && p.pair === selectedPairObj.pair);
           selectedPairObj = samePair || currentPairs[0];
@@ -1183,11 +1199,17 @@
         }
         updateSelectedHeader();
         renderPairsList();
-      } catch (e) {}
+      } catch (e) {
+      } finally {
+        clearTimeout(timerId);
+        if (reqId === marketRequestSeq) {
+          isLoadingMarkets = false;
+        }
+      }
     }
 
     setInterval(() => {
-      if (accessKey) loadMarkets(marketMode);
+      if (accessKey && !isLoadingMarkets) loadMarkets(marketMode);
     }, 10000);
 
     document.getElementById("pairSearch").addEventListener("input", renderPairsList);
@@ -1243,42 +1265,59 @@
     const marketStatus = document.getElementById("marketStatus");
     const newsBanner = document.getElementById("newsBanner");
 
-    otcBtn.addEventListener("click", async () => {
-      marketMode = "OTC";
-      otcBtn.classList.add("active-mode");
-      realBtn.classList.remove("active-mode");
-      marketStatus.innerHTML = "Selected Workspace: <b>OTC</b> — Official economic news calendar does not drive OTC quotes.";
-      newsBanner.classList.add("hidden");
-      syncContextBadges();
-      await loadMarkets("OTC");
+    function applyMarketModeInstantUI(nextMode) {
+      marketMode = nextMode;
+      currentPairs = [];
+      selectedPairObj = null;
+      if (nextMode === "OTC") {
+        otcBtn.classList.add("active-mode");
+        realBtn.classList.remove("active-mode");
+        marketStatus.innerHTML = "Selected Workspace: <b>OTC</b> — Official economic news calendar does not drive OTC quotes.";
+        newsBanner.classList.add("hidden");
+      } else {
+        realBtn.classList.add("active-mode");
+        otcBtn.classList.remove("active-mode");
+        marketStatus.innerHTML = "Selected Workspace: <b>REAL</b> — Checking Forex Factory high-impact news...";
+        newsBanner.classList.remove("hidden");
+        newsBanner.textContent = "Fetching live economic calendar...";
+      }
+      updateSelectedHeader();
+      renderPairsList();
+    }
+
+    otcBtn.addEventListener("click", () => {
+      applyMarketModeInstantUI("OTC");
+      loadMarkets("OTC");
     });
 
-    realBtn.addEventListener("click", async () => {
-      marketMode = "REAL";
-      realBtn.classList.add("active-mode");
-      otcBtn.classList.remove("active-mode");
-      marketStatus.innerHTML = "Selected Workspace: <b>REAL</b> — Checking Forex Factory high-impact news...";
-      newsBanner.classList.remove("hidden");
-      newsBanner.textContent = "Fetching live economic calendar...";
-      syncContextBadges();
-      await loadMarkets("REAL");
+    realBtn.addEventListener("click", () => {
+      applyMarketModeInstantUI("REAL");
+      loadMarkets("REAL");
 
-      try {
-        const res = await fetch("/api/news", {
-          headers: { "X-Access-Key": accessKey }
+      const newsController = new AbortController();
+      const newsTimer = setTimeout(() => newsController.abort(), 3000);
+
+      fetch(`/api/news?_t=${Date.now()}`, {
+        cache: "no-store",
+        signal: newsController.signal,
+        headers: { "X-Access-Key": accessKey }
+      })
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          clearTimeout(newsTimer);
+          if (marketMode !== "REAL" || !data) return;
+          if (data.ok && data.items && data.items.length > 0) {
+            newsBanner.textContent = "High-Impact News Alert (REAL Market): " + data.items.join(" | ");
+          } else {
+            newsBanner.textContent = "REAL Market News Status: No live high-impact alert fetched or feed unavailable.";
+          }
+        })
+        .catch(() => {
+          clearTimeout(newsTimer);
+          if (marketMode === "REAL") {
+            newsBanner.textContent = "REAL Market News Status: Unable to reach news feed.";
+          }
         });
-        const data = await res.json();
-        if (marketMode !== "REAL") return;
-        if (data.ok && data.items && data.items.length > 0) {
-          newsBanner.textContent = "High-Impact News Alert (REAL Market): " + data.items.join(" | ");
-        } else {
-          newsBanner.textContent = "REAL Market News Status: No live high-impact alert fetched or feed unavailable.";
-        }
-      } catch (e) {
-        if (marketMode === "REAL") {
-          newsBanner.textContent = "REAL Market News Status: Unable to reach news feed.";
-        }
-      }
     });
 
     function renderAnimatedNextCandle(res) {
@@ -1479,4 +1518,4 @@
     });
   </script>
 </body>
-            </html>
+  </html>
