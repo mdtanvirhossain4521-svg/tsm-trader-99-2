@@ -4,21 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TSM TRADER 99</title>
-  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <style>
     :root {
       --neon: #39ff14;
       --neon-soft: #9eff8c;
+      --cyan: #2cf5d8;
       --bg: #050a07;
-      --panel: rgba(12, 22, 16, 0.92);
-      --border: rgba(57, 255, 20, 0.34);
+      --panel: rgba(11, 20, 15, 0.94);
+      --border: rgba(57, 255, 20, 0.36);
       --danger: #ff5959;
       --warn: #ffb703;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Share Tech Mono', Arial, sans-serif; }
     body {
       background:
-        radial-gradient(circle at 50% 0%, rgba(57, 255, 20, 0.14), transparent 55%),
+        radial-gradient(circle at 50% 0%, rgba(57, 255, 20, 0.16), transparent 55%),
         linear-gradient(180deg, #040906 0%, #09130d 55%, #030705 100%);
       color: #e9fff0;
       min-height: 100vh;
@@ -44,16 +45,16 @@
       position: relative;
       z-index: 1;
       width: 100%;
-      max-width: 420px;
+      max-width: 424px;
       border: 1.5px solid var(--border);
-      border-radius: 18px;
+      border-radius: 20px;
       background: var(--panel);
       backdrop-filter: blur(10px);
       padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 13px;
-      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65), 0 0 24px rgba(57, 255, 20, 0.10);
+      gap: 14px;
+      box-shadow: 0 16px 44px rgba(0, 0, 0, 0.7), 0 0 26px rgba(57, 255, 20, 0.12);
       animation: frameIn 0.28s ease-out;
     }
     @keyframes frameIn {
@@ -61,52 +62,96 @@
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
 
-    .logo-box {
+    /* চারকোনা Hero Box (লোগো + ঘূর্ণায়মান সার্কেল + বড় টাইটেল) */
+    .hero-square-box {
       position: relative;
-      border: 1.5px solid var(--border);
+      border: 1.5px solid rgba(57, 255, 20, 0.55);
       border-radius: 14px;
-      height: 162px;
+      padding: 20px 14px 18px;
+      background:
+        linear-gradient(180deg, rgba(18, 42, 27, 0.65) 0%, rgba(6, 13, 9, 0.96) 100%);
+      text-align: center;
+      overflow: hidden;
+      box-shadow: inset 0 0 24px rgba(57, 255, 20, 0.10), 0 0 20px rgba(57, 255, 20, 0.12);
+    }
+    .hero-square-box::after {
+      content: "";
+      position: absolute;
+      left: 0; right: 0; height: 22px;
+      background: linear-gradient(to bottom, transparent, rgba(57, 255, 20, 0.22), transparent);
+      animation: sweep 3.4s linear infinite;
+      pointer-events: none;
+    }
+    @keyframes sweep { 0% { top: -24px; } 100% { top: 100%; } }
+
+    .orbit-stage {
+      position: relative;
+      width: 156px;
+      height: 156px;
+      margin: 0 auto 14px;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: linear-gradient(180deg, rgba(16, 36, 23, 0.65), rgba(6, 12, 9, 0.95));
-      overflow: hidden;
     }
-    .logo-box::after {
-      content: "";
+    .orbit-outer {
       position: absolute;
-      left: 0; right: 0; height: 18px;
-      background: linear-gradient(to bottom, transparent, rgba(57, 255, 20, 0.24), transparent);
-      animation: sweep 3.2s linear infinite;
-      pointer-events: none;
-    }
-    @keyframes sweep { 0% { top: -20px; } 100% { top: 100%; } }
-
-    .radar-ring {
-      position: absolute;
-      width: 128px; height: 128px;
+      inset: 0;
       border-radius: 50%;
-      border: 1.5px dashed rgba(57, 255, 20, 0.55);
-      animation: spin360 9s linear infinite;
+      border: 2px dashed var(--neon);
+      box-shadow: 0 0 18px rgba(57, 255, 20, 0.28);
+      animation: spinCW 8.5s linear infinite;
+    }
+    .orbit-inner {
+      position: absolute;
+      inset: 10px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      border-top-color: var(--cyan);
+      border-right-color: var(--neon-soft);
+      animation: spinCCW 4.2s linear infinite;
     }
     .logo-circle {
-      position: relative; z-index: 2;
-      width: 106px; height: 106px;
+      position: relative;
+      z-index: 2;
+      width: 118px;
+      height: 118px;
       border-radius: 50%;
-      border: 2px solid var(--neon);
+      border: 2.5px solid var(--neon);
       overflow: hidden;
-      display: flex; align-items: center; justify-content: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       background: #060b08;
       color: var(--neon);
-      font-size: 14px; font-weight: 700;
-      box-shadow: 0 0 22px rgba(57, 255, 20, 0.32);
+      font-size: 16px;
+      font-weight: 800;
+      box-shadow: 0 0 26px rgba(57, 255, 20, 0.42);
     }
     .logo-circle img { width: 100%; height: 100%; object-fit: cover; }
 
+    .modern-brand-title {
+      position: relative;
+      z-index: 2;
+      font-family: 'Orbitron', 'Share Tech Mono', sans-serif;
+      font-size: 25px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      background: linear-gradient(90deg, #7dff6b 0%, #39ff14 45%, #2cf5d8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 12px rgba(57, 255, 20, 0.35));
+    }
+
     .section-label { font-size: 16px; font-weight: 700; text-align: center; color: #f2fff6; letter-spacing: 0.6px; }
     .brand-footer {
-      text-align: center; font-size: 20px; font-weight: 700; letter-spacing: 1.2px;
-      padding-top: 6px; color: var(--neon); text-shadow: 0 0 12px rgba(57, 255, 20, 0.35);
+      text-align: center;
+      font-family: 'Orbitron', 'Share Tech Mono', sans-serif;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 1.6px;
+      padding-top: 6px;
+      color: var(--neon);
+      text-shadow: 0 0 14px rgba(57, 255, 20, 0.38);
     }
 
     .pill-input, .pill-select {
@@ -140,45 +185,103 @@
     .pill-btn:active { transform: translateY(2px); }
     .err-text { color: #ff8c8c; font-size: 12px; text-align: center; }
 
-    .menu-top {
-      text-align: center;
-      border-bottom: 1.5px solid var(--border);
-      padding-bottom: 12px;
+    /* ৩টি আলাদা ইউনিক অ্যানিমেটেড রো */
+    .menu-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .unique-row {
       position: relative;
-    }
-    .menu-top .logo-circle { margin: 0 auto 10px auto; width: 96px; height: 96px; }
-    .menu-top h2 { font-size: 21px; letter-spacing: 1px; color: var(--neon); }
-
-    .menu-grid {
-      border: 1.5px solid var(--border);
-      border-radius: 14px;
-      overflow: hidden;
-      background: rgba(7, 14, 10, 0.85);
-    }
-    .menu-row {
-      display: flex; align-items: center;
-      border-bottom: 1px solid rgba(57, 255, 20, 0.22);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 16px;
+      border-radius: 16px;
       cursor: pointer;
-      transition: background 0.2s, transform 0.15s;
-    }
-    .menu-row:last-child { border-bottom: none; }
-    .menu-row:hover { background: rgba(57, 255, 20, 0.09); }
-    .menu-row:active { transform: scale(0.99); }
-    .menu-row-left {
-      width: 78px; min-height: 78px;
-      border-right: 1px solid rgba(57, 255, 20, 0.22);
-      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-    }
-    .mini-logo {
-      width: 48px; height: 48px; border-radius: 50%;
-      border: 1.5px solid var(--neon);
-      display: flex; align-items: center; justify-content: center;
-      color: var(--neon);
-      background: rgba(57, 255, 20, 0.08);
       overflow: hidden;
-      box-shadow: 0 0 12px rgba(57, 255, 20, 0.22);
+      transition: transform 0.18s ease, box-shadow 0.22s ease, border-color 0.22s ease;
     }
-    .menu-row-title { padding: 12px 14px; font-size: 15.5px; font-weight: 700; flex: 1; }
+    .unique-row::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.08) 50%, transparent 80%);
+      transform: translateX(-120%);
+      animation: rowShimmer 4.5s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes rowShimmer {
+      0%, 65% { transform: translateX(-120%); }
+      100% { transform: translateX(120%); }
+    }
+    .unique-row:hover { transform: translateY(-2px) scale(1.01); }
+    .unique-row:active { transform: scale(0.985); }
+
+    .row-auto {
+      background: linear-gradient(135deg, rgba(16, 44, 27, 0.96), rgba(7, 16, 11, 0.98));
+      border: 1.5px solid rgba(57, 255, 20, 0.65);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5), 0 0 18px rgba(57, 255, 20, 0.16);
+    }
+    .row-scan {
+      background: linear-gradient(135deg, rgba(12, 34, 42, 0.96), rgba(6, 14, 18, 0.98));
+      border: 1.5px solid rgba(44, 245, 216, 0.65);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5), 0 0 18px rgba(44, 245, 216, 0.16);
+    }
+    .row-future {
+      background: linear-gradient(135deg, rgba(44, 31, 10, 0.96), rgba(16, 12, 5, 0.98));
+      border: 1.5px solid rgba(255, 183, 3, 0.65);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5), 0 0 18px rgba(255, 183, 3, 0.15);
+    }
+
+    .row-icon-ring {
+      position: relative;
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .row-auto .row-icon-ring {
+      background: rgba(57, 255, 20, 0.14);
+      border: 1.5px solid var(--neon);
+      color: var(--neon);
+      animation: iconPulseGreen 2.4s ease-in-out infinite;
+    }
+    .row-scan .row-icon-ring {
+      background: rgba(44, 245, 216, 0.14);
+      border: 1.5px solid var(--cyan);
+      color: var(--cyan);
+      animation: iconPulseCyan 2.7s ease-in-out infinite;
+    }
+    .row-future .row-icon-ring {
+      background: rgba(255, 183, 3, 0.14);
+      border: 1.5px solid var(--warn);
+      color: var(--warn);
+      animation: iconPulseAmber 3s ease-in-out infinite;
+    }
+    @keyframes iconPulseGreen {
+      0%, 100% { box-shadow: 0 0 10px rgba(57, 255, 20, 0.25); }
+      50% { box-shadow: 0 0 22px rgba(57, 255, 20, 0.65); }
+    }
+    @keyframes iconPulseCyan {
+      0%, 100% { box-shadow: 0 0 10px rgba(44, 245, 216, 0.25); }
+      50% { box-shadow: 0 0 22px rgba(44, 245, 216, 0.65); }
+    }
+    @keyframes iconPulseAmber {
+      0%, 100% { box-shadow: 0 0 10px rgba(255, 183, 3, 0.25); }
+      50% { box-shadow: 0 0 22px rgba(255, 183, 3, 0.6); }
+    }
+
+    .row-text-wrap { flex: 1; }
+    .row-title { font-size: 16px; font-weight: 700; letter-spacing: 0.7px; }
+    .row-auto .row-title { color: var(--neon-soft); }
+    .row-scan .row-title { color: #b8fff4; }
+    .row-future .row-title { color: #ffe39b; }
+    .row-sub { font-size: 11px; opacity: 0.78; margin-top: 2px; }
+    .row-arrow { font-size: 18px; opacity: 0.85; }
 
     .page-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .back-btn {
@@ -247,11 +350,13 @@
     .circle-ring-rot {
       position: absolute; inset: -4px; border-radius: 50%;
       border: 2px solid transparent; border-top-color: var(--neon-soft);
-      animation: spin360 2.6s linear infinite;
+      animation: spinCW 2.6s linear infinite;
     }
     .circle-anim.spin .circle-ring-rot { animation-duration: 0.75s; border-top-color: #ffffff; }
     .circle-label { position: relative; z-index: 2; font-size: 15px; font-weight: 700; color: var(--neon); }
-    @keyframes spin360 { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    @keyframes spinCW { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes spinCCW { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
 
     .meta-row {
       display: grid; grid-template-columns: 1fr 1fr 1fr;
@@ -287,11 +392,15 @@
 <body>
   <!-- 1. TSM LOGIN PAGE -->
   <section id="pageLogin" class="sketch-frame">
-    <div class="logo-box">
-      <div class="radar-ring"></div>
-      <div class="logo-circle">
-        <img src="/static/tsm_logo.png" onerror="this.style.display='none';this.parentElement.textContent='TSM';" alt="TSM logo" />
+    <div class="hero-square-box">
+      <div class="orbit-stage">
+        <div class="orbit-outer"></div>
+        <div class="orbit-inner"></div>
+        <div class="logo-circle">
+          <img src="/static/tsm_logo.png" onerror="this.style.display='none';this.parentElement.textContent='TSM';" alt="TSM logo" />
+        </div>
       </div>
+      <div class="modern-brand-title">TSM TRADER 99</div>
     </div>
     <div class="section-label">Account</div>
     <input id="nickInput" class="pill-input" type="text" placeholder="Nick name" />
@@ -303,26 +412,61 @@
 
   <!-- 2. TSM UI PAGE (MENU) -->
   <section id="pageMenu" class="sketch-frame hidden">
-    <div class="menu-top">
-      <div class="logo-circle">
-        <img src="/static/tsm_logo.png" onerror="this.style.display='none';this.parentElement.textContent='TSM';" alt="TSM logo" />
+    <div class="hero-square-box">
+      <div class="orbit-stage">
+        <div class="orbit-outer"></div>
+        <div class="orbit-inner"></div>
+        <div class="logo-circle">
+          <img src="/static/tsm_logo.png" onerror="this.style.display='none';this.parentElement.textContent='TSM';" alt="TSM logo" />
+        </div>
       </div>
-      <h2>TSM TRADER 99</h2>
+      <div class="modern-brand-title">TSM TRADER 99</div>
     </div>
-    <div class="menu-grid">
-      <div id="openAutoBtn" class="menu-row">
-        <div class="menu-row-left"><div class="mini-logo" data-slot="auto"></div></div>
-        <div class="menu-row-title">Auto SIGNAL</div>
+
+    <div class="menu-stack">
+      <div id="openAutoBtn" class="unique-row row-auto">
+        <div class="row-icon-ring">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M3 12h4l2.2-6 3.6 12 2.4-6H21"/>
+          </svg>
+        </div>
+        <div class="row-text-wrap">
+          <div class="row-title">Auto SIGNAL</div>
+          <div class="row-sub">Live Timeframe &amp; Pair Radar</div>
+        </div>
+        <div class="row-arrow">›</div>
       </div>
-      <div id="openScanBtn" class="menu-row">
-        <div class="menu-row-left"><div class="mini-logo" data-slot="scan"></div></div>
-        <div class="menu-row-title">SCREENSHOT ANALYSIS</div>
+
+      <div id="openScanBtn" class="unique-row row-scan">
+        <div class="row-icon-ring">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="3.5" y="4.5" width="17" height="15" rx="3"/>
+            <circle cx="12" cy="12" r="3.2"/>
+            <path d="M7 9h2M15 15h2"/>
+          </svg>
+        </div>
+        <div class="row-text-wrap">
+          <div class="row-title">SCREENSHOT ANALYSIS</div>
+          <div class="row-sub">OpenCV Chart Vision Scanner</div>
+        </div>
+        <div class="row-arrow">›</div>
       </div>
-      <div id="openFutureBtn" class="menu-row">
-        <div class="menu-row-left"><div class="mini-logo" data-slot="future"></div></div>
-        <div class="menu-row-title">FUTURE SIGNAL</div>
+
+      <div id="openFutureBtn" class="unique-row row-future">
+        <div class="row-icon-ring">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="12" cy="12" r="8.2"/>
+            <path d="M12 7.5v4.8l3.2 2"/>
+          </svg>
+        </div>
+        <div class="row-text-wrap">
+          <div class="row-title">FUTURE SIGNAL</div>
+          <div class="row-sub">Protected Preview Lock</div>
+        </div>
+        <div class="row-arrow">›</div>
       </div>
     </div>
+
     <div id="futureNote" class="err-text hidden" style="color:var(--warn);">FUTURE SIGNAL: WAIT / Preview lock active</div>
     <div class="brand-footer">TSM TRADER 99</div>
   </section>
@@ -393,258 +537,4 @@
       <div id="scanUtcMeta" class="meta-cell">UTC: --:--:--</div>
       <div id="scanCandleMeta" class="meta-cell">Candle: 00:--</div>
     </div>
-    <div class="tf-row" id="scanTfBar">
-      <button class="tf-btn" data-tf="5S" type="button">5S</button>
-      <button class="tf-btn" data-tf="10S" type="button">10S</button>
-      <button class="tf-btn" data-tf="15S" type="button">15S</button>
-      <button class="tf-btn" data-tf="30S" type="button">30S</button>
-      <button class="tf-btn active" data-tf="1M" type="button">1M</button>
-      <button class="tf-btn" data-tf="2M" type="button">2M</button>
-      <button class="tf-btn" data-tf="4M" type="button">4M</button>
-      <button class="tf-btn" data-tf="5M" type="button">5M</button>
-      <button class="tf-btn" data-tf="10M" type="button">10M</button>
-    </div>
-    <div class="two-col">
-      <button id="galleryBtn" class="mode-pill" type="button">Gallery</button>
-      <button id="cameraBtn" class="mode-pill" type="button">Camera</button>
-    </div>
-    <input id="galleryInput" type="file" accept="image/*" class="hidden" />
-    <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
-    <div class="preview-panel">
-      <button id="clearScanBtn" class="clear-btn" type="button" title="Clear">×</button>
-      <div id="scanLaser" class="scan-laser hidden"></div>
-      <div id="scanPlaceholder" style="font-size:13px;color:#9ab8a3;">Screenshot Animation</div>
-      <img id="scanPreviewImg" class="hidden" alt="Chart Preview" />
-    </div>
-    <div class="result-panel" style="min-height:125px;">
-      <div class="section-label" style="font-size:14.5px;">Result</div>
-      <div id="scanResultText" style="font-size:13px;text-align:center;">Upload chart screenshot to analyze</div>
-    </div>
-    <div class="brand-footer">TSM TRADER 99</div>
-  </section>
-
-  <script>
-    const FALLBACK = {
-      OTC: ["USD/BDT (OTC)", "USD/BRL (OTC)", "EUR/USD (OTC)", "GBP/USD (OTC)"],
-      REAL: ["EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD"]
-    };
-    const RANDOM_LOGOS = [
-      '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>',
-      '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>',
-      '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="12" r="3"/></svg>',
-      '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 5v8l-8 5-8-5V8l8-5z"/></svg>',
-      '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 17V7M12 19V5M18 15V9"/></svg>'
-    ];
-    let token = "";
-    let mode = "OTC";
-    let tf = "1M";
-    let selectedPair = "";
-
-    function renderRandomMenuLogos() {
-      const pool = [...RANDOM_LOGOS].sort(() => Math.random() - 0.5);
-      document.querySelectorAll(".mini-logo[data-slot]").forEach((el, idx) => {
-        el.innerHTML = pool[idx % pool.length];
-      });
-    }
-    renderRandomMenuLogos();
-
-    const pages = {
-      login: document.getElementById("pageLogin"),
-      menu: document.getElementById("pageMenu"),
-      auto: document.getElementById("pageAuto"),
-      scan: document.getElementById("pageScan")
-    };
-    function showPage(name) {
-      if (name === "menu") renderRandomMenuLogos();
-      Object.entries(pages).forEach(([k, el]) => {
-        const hide = k !== name;
-        el.classList.toggle("hidden", hide);
-        if (!hide) {
-          el.style.animation = "none";
-          void el.offsetWidth;
-          el.style.animation = "frameIn 0.26s ease-out";
-        }
-      });
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-
-    function updateClocks() {
-      const now = new Date();
-      const utc = now.toISOString().slice(11, 19);
-      const rem = String(59 - now.getUTCSeconds()).padStart(2, "0");
-      document.getElementById("scanUtcMeta").textContent = "UTC: " + utc;
-      document.getElementById("scanCandleMeta").textContent = "Candle: 00:" + rem;
-    }
-    setInterval(updateClocks, 1000);
-    updateClocks();
-
-    function syncPairMeta() {
-      document.getElementById("scanPairMeta").textContent = "Pair: " + (selectedPair || "-");
-    }
-
-    function populatePairs(list) {
-      const opts = ['<option value="">All pairs</option>'].concat(
-        list.map(p => `<option value="${p}">${p}</option>`)
-      ).join("");
-      const aSel = document.getElementById("autoPairSelect");
-      const sSel = document.getElementById("scanPairSelect");
-      aSel.innerHTML = opts;
-      sSel.innerHTML = opts;
-      if (list.length) {
-        selectedPair = list[0];
-        aSel.value = selectedPair;
-        sSel.value = selectedPair;
-      }
-      syncPairMeta();
-    }
-
-    async function loadPairs(nextMode) {
-      mode = nextMode;
-      ["autoOtcBtn", "scanOtcBtn"].forEach(id => document.getElementById(id).classList.toggle("active", mode === "OTC"));
-      ["autoRealBtn", "scanRealBtn"].forEach(id => document.getElementById(id).classList.toggle("active", mode === "REAL"));
-      populatePairs(FALLBACK[mode] || FALLBACK.OTC);
-      if (!token) return;
-      try {
-        const r = await fetch(`/api/markets?mode=${encodeURIComponent(mode)}`, { headers: { "X-Access-Key": token } });
-        if (r.ok) {
-          const d = await r.json();
-          if (Array.isArray(d.pairs) && d.pairs.length) {
-            populatePairs(d.pairs.map(x => x.pair || x));
-          }
-        }
-      } catch (_) {}
-    }
-
-    document.getElementById("loginBtn").addEventListener("click", async () => {
-      const nick = document.getElementById("nickInput").value.trim();
-      if (nick) localStorage.setItem("tsm_nick_name", nick);
-      const pass = document.getElementById("passInput").value;
-      const err = document.getElementById("loginError");
-      err.classList.add("hidden");
-      try {
-        const r = await fetch("/api/auth", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ password: pass })
-        });
-        if (!r.ok) { err.textContent = "Incorrect password"; err.classList.remove("hidden"); return; }
-        const d = await r.json();
-        token = d.token || "";
-        await loadPairs("OTC");
-        showPage("menu");
-      } catch (_) {
-        err.textContent = "Server error";
-        err.classList.remove("hidden");
-      }
-    });
-
-    document.getElementById("openAutoBtn").addEventListener("click", () => showPage("auto"));
-    document.getElementById("openScanBtn").addEventListener("click", () => showPage("scan"));
-    document.getElementById("openFutureBtn").addEventListener("click", () => {
-      document.getElementById("futureNote").classList.toggle("hidden");
-    });
-    document.querySelectorAll("[data-back='menu']").forEach(b => b.addEventListener("click", () => showPage("menu")));
-
-    document.querySelectorAll(".tf-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        tf = btn.dataset.tf;
-        document.querySelectorAll(".tf-btn").forEach(c => c.classList.toggle("active", c.dataset.tf === tf));
-      });
-    });
-
-    document.getElementById("autoOtcBtn").addEventListener("click", () => loadPairs("OTC"));
-    document.getElementById("scanOtcBtn").addEventListener("click", () => loadPairs("OTC"));
-    document.getElementById("autoRealBtn").addEventListener("click", () => loadPairs("REAL"));
-    document.getElementById("scanRealBtn").addEventListener("click", () => loadPairs("REAL"));
-
-    document.getElementById("autoPairSelect").addEventListener("change", e => {
-      selectedPair = e.target.value;
-      document.getElementById("scanPairSelect").value = selectedPair;
-      syncPairMeta();
-    });
-    document.getElementById("scanPairSelect").addEventListener("change", e => {
-      selectedPair = e.target.value;
-      document.getElementById("autoPairSelect").value = selectedPair;
-      syncPairMeta();
-    });
-
-    let autoBusy = false;
-    document.getElementById("autoLoaderBtn").addEventListener("click", () => {
-      if (autoBusy) return;
-      autoBusy = true;
-      const bar = document.getElementById("autoLoaderBar");
-      const txt = document.getElementById("autoLoaderText");
-      const circle = document.getElementById("autoCircle");
-      const label = document.getElementById("autoCircleText");
-      circle.classList.add("spin");
-      label.textContent = "SCAN";
-      let p = 0;
-      const iv = setInterval(() => {
-        p += 5;
-        bar.style.width = p + "%";
-        txt.textContent = `Loading Animation ${p}%`;
-        if (p >= 100) {
-          clearInterval(iv);
-          circle.classList.remove("spin");
-          label.textContent = "WAIT";
-          document.getElementById("autoResultText").textContent =
-            `${mode} | ${selectedPair || "All pairs"} | ${tf} -> Preview / WAIT lock`;
-          autoBusy = false;
-        }
-      }, 60);
-    });
-
-    const gInput = document.getElementById("galleryInput");
-    const cInput = document.getElementById("cameraInput");
-    document.getElementById("galleryBtn").addEventListener("click", () => gInput.click());
-    document.getElementById("cameraBtn").addEventListener("click", () => cInput.click());
-
-    function clearScan() {
-      gInput.value = ""; cInput.value = "";
-      document.getElementById("scanPreviewImg").classList.add("hidden");
-      document.getElementById("scanLaser").classList.add("hidden");
-      document.getElementById("scanPlaceholder").classList.remove("hidden");
-      document.getElementById("scanResultText").textContent = "Upload chart screenshot to analyze";
-    }
-    document.getElementById("clearScanBtn").addEventListener("click", clearScan);
-
-    async function analyzeFile(file) {
-      if (!file) return;
-      const img = document.getElementById("scanPreviewImg");
-      const laser = document.getElementById("scanLaser");
-      img.src = URL.createObjectURL(file);
-      img.classList.remove("hidden");
-      laser.classList.remove("hidden");
-      document.getElementById("scanPlaceholder").classList.add("hidden");
-      document.getElementById("scanResultText").textContent = "Analyzing...";
-
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("market_mode", mode);
-      fd.append("selected_pair", selectedPair || "N/A");
-      fd.append("trade_time", tf);
-
-      try {
-        const r = await fetch("/api/analyze", {
-          method: "POST",
-          headers: { "X-Access-Key": token },
-          body: fd
-        });
-        const d = await r.json();
-        laser.classList.add("hidden");
-        if (!r.ok) {
-          document.getElementById("scanResultText").textContent = d.detail || "Analysis error";
-          return;
-        }
-        document.getElementById("scanResultText").innerHTML =
-          `<b>${d.signal}</b> (${d.confidence}%) | ${d.selected_pair || selectedPair} | ${d.trend}`;
-      } catch (_) {
-        laser.classList.add("hidden");
-        document.getElementById("scanResultText").textContent = "Network error";
-      }
-    }
-    gInput.addEventListener("change", e => analyzeFile(e.target.files[0]));
-    cInput.addEventListener("change", e => analyzeFile(e.target.files[0]));
-  </script>
-</body>
-</html>
+    <div class="
