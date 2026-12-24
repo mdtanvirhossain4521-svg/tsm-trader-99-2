@@ -954,7 +954,13 @@ def _safe_fast_fallback(market_mode: str, trade_time: str, selected_pair: str) -
 
 @app.get("/", response_class=HTMLResponse)
 async def root_page():
-    with open("static/index.html", "r", encoding="utf-8") as f:
+    index_path = os.path.join("static", "index.html")
+    if not os.path.isfile(index_path):
+        return HTMLResponse(
+            content="<h3>TSM TRADER 99</h3><p>static/index.html পাওয়া যায়নি। Static hosting-এর জন্য রুট index.html ব্যবহার করুন।</p>",
+            status_code=200,
+        )
+    with open(index_path, "r", encoding="utf-8") as f:
         return HTMLResponse(content=f.read())
 
 
