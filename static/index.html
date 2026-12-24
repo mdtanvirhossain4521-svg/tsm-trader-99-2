@@ -455,9 +455,9 @@
 
     .unique-upload-panel {
       position: relative;
-      height: 215px;
-      min-height: 215px;
-      max-height: 215px;
+      height: 225px;
+      min-height: 225px;
+      max-height: 225px;
       border-radius: 18px;
       border: 1.5px solid rgba(44, 245, 216, 0.52);
       background:
@@ -483,7 +483,7 @@
       height: 100%;
       max-width: 100%;
       max-height: 100%;
-      object-fit: contain;
+      object-fit: cover;
       border-radius: 10px;
       display: block;
     }
@@ -691,7 +691,7 @@
     <div class="brand-footer">TSM TRADER 99</div>
   </section>
 
-  <!-- 4. SCREENSHOT ANALYSIS (UPDATED) -->
+  <!-- 4. SCREENSHOT ANALYSIS -->
   <section id="pageScan" class="sketch-frame scan-frame-unique hidden">
     <div class="page-head">
       <button class="back-btn" data-back="menu" type="button">&lt;- Menu</button>
@@ -1060,6 +1060,8 @@
     function verifyQuotexAndEnhance(img) {
       const w = img.naturalWidth || img.width;
       const h = img.naturalHeight || img.height;
+
+      // ১. যাচাইকরণ স্যাম্পল
       const sampleCanvas = document.createElement("canvas");
       const sw = 240, sh = Math.max(120, Math.round((h / Math.max(1, w)) * 240));
       sampleCanvas.width = sw;
@@ -1084,39 +1086,82 @@
 
       const candleRatio = (greenCandlePx + redCandlePx) / Math.max(1, totalPx);
       const darkRatio = darkChartPx / Math.max(1, totalPx);
-      const isQuotexChart = candleRatio > 0.008 && darkRatio > 0.35;
+      const isQuotexChart = candleRatio > 0.006 && darkRatio > 0.32;
 
-      // Auto-crop chart body (trim top UI/banner, outer margins & axis) + boost candles & suppress faint watermark
-      const cropX = Math.round(w * 0.03);
-      const cropY = Math.round(h * 0.22);
-      const cropW = Math.max(10, Math.round(w * 0.84));
-      const cropH = Math.max(10, Math.round(h * 0.64));
+      // ২. ২ নং ফটোর মতো স্বয়ংক্রিয় ক্যান্ডেল বাউন্ডস ক্রপ (Auto Candle Zone Detection)
+      let minX = w, maxX = 0, minY = h, maxY = 0;
+      
+      // ওপরের ও নিচের অপ্রয়োজনীয় বার বাদ দিয়ে ক্যান্ডেলের কনফিডেন্ট জোন স্ক্যান
+      const scanStep = Math.max(2, Math.round(h / 300));
+      const scanYStart = Math.round(h * 0.12);
+      const scanYEnd = Math.round(h * 0.88);
+
+      for (let y = scanYStart; y < scanYEnd; y += scanStep) {
+        for (let x = Math.round(w * 0.04); x < Math.round(w * 0.94); x += Math.max(2, Math.round(w / 120))) {
+          const idx = (y * w + x) * 4;
+          if (idx < data.length - 4) {
+            const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+            const isGreen = (g > r + 45 && g > b + 25 && (g - Math.min(r, b)) > 45);
+            const isRed = (r > g + 50 && r > b + 50 && (r - Math.min(g, b)) > 50);
+            if (isGreen || isRed) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+      }
+
+      // যদি ডিটেকশন ফেইল করে, স্ট্যান্ডার্ড সেন্ট্রাল জোন ২ নং ফটোর অনুপাত অনুযায়ী ক্রপ
+      if (maxX <= minX || maxY <= minY) {
+        minX = Math.round(w * 0.03);
+        maxX = Math.round(w * 0.92);
+        minY = Math.round(h * 0.22);
+        maxY = Math.round(h * 0.78);
+      } else {
+        // উইক, প্রাইস স্কেল ও টাইম টেক্সট রাখার জন্য সামান্য প্যাডিং
+        minX = Math.max(0, minX - Math.round(w * 0.04));
+        maxX = Math.min(w, maxX + Math.round(w * 0.08));
+        minY = Math.max(0, minY - Math.round(h * 0.06));
+        maxY = Math.min(h, maxY + Math.round(h * 0.06));
+      }
+
+      const cropW = maxX - minX;
+      const cropH = maxY - minY;
 
       const outCanvas = document.createElement("canvas");
       outCanvas.width = cropW;
       outCanvas.height = cropH;
       const octx = outCanvas.getContext("2d");
-      octx.filter = "contrast(1.32) saturate(1.55) brightness(1.04)";
-      octx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+      octx.drawImage(img, minX, minY, cropW, cropH, 0, 0, cropW, cropH);
 
+      // ৩. ব্যাকগ্রাউন্ড লোগো/ওয়াটারমার্ক রিমুভাল ও ক্যান্ডেল কালার এনহ্যান্সমেন্ট
       const outImg = octx.getImageData(0, 0, cropW, cropH);
       const px = outImg.data;
       for (let i = 0; i < px.length; i += 4) {
         const r = px[i], g = px[i + 1], b = px[i + 2];
         const maxC = Math.max(r, g, b), minC = Math.min(r, g, b);
         const sat = maxC - minC;
-        if (sat < 36 && maxC < 145) {
-          px[i] = Math.round(r * 0.45);
-          px[i + 1] = Math.round(g * 0.50);
-          px[i + 2] = Math.round(b * 0.55);
-        } else if (g > r + 40 && g > b + 20) {
-          px[i] = Math.max(0, r - 18);
-          px[i + 1] = Math.min(255, Math.round(g * 1.18));
-          px[i + 2] = Math.max(0, b - 12);
-        } else if (r > g + 45 && r > b + 45) {
-          px[i] = Math.min(255, Math.round(r * 1.18));
-          px[i + 1] = Math.max(0, g - 16);
-          px[i + 2] = Math.max(0, b - 16);
+
+        // ব্যাকগ্রাউন্ড লোগো বা হালকা ওয়াটারমার্ক (যা মূলত ডার্ক গ্রে/ফেড)
+        if (sat < 30 && maxC < 140) {
+          // গাঢ় ডার্ক চার্ট ব্যাকগ্রাউন্ডে রূপান্তর (লোগো রিমুভ)
+          px[i] = Math.max(8, Math.round(r * 0.32));
+          px[i + 1] = Math.max(12, Math.round(g * 0.35));
+          px[i + 2] = Math.max(18, Math.round(b * 0.40));
+        }
+        // সবুজ ক্যান্ডেল বুস্ট
+        else if (g > r + 32 && g > b + 15) {
+          px[i] = Math.max(0, r - 35);
+          px[i + 1] = Math.min(255, Math.round(g * 1.35));
+          px[i + 2] = Math.max(0, b - 20);
+        }
+        // লাল ক্যান্ডেল বুস্ট
+        else if (r > g + 35 && r > b + 35) {
+          px[i] = Math.min(255, Math.round(r * 1.35));
+          px[i + 1] = Math.max(0, g - 25);
+          px[i + 2] = Math.max(0, b - 25);
         }
       }
       octx.putImageData(outImg, 0, 0);
