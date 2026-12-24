@@ -4,275 +4,293 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TSM TRADER 99</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+    :root {
+      --neon: #39ff14;
+      --neon-soft: #9eff8c;
+      --bg: #050a07;
+      --panel: rgba(12, 22, 16, 0.92);
+      --border: rgba(57, 255, 20, 0.34);
+      --danger: #ff5959;
+      --warn: #ffb703;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Share Tech Mono', Arial, sans-serif; }
     body {
-      background: #0a0f0c;
-      color: #e6f5ec;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(57, 255, 20, 0.14), transparent 55%),
+        linear-gradient(180deg, #040906 0%, #09130d 55%, #030705 100%);
+      color: #e9fff0;
       min-height: 100vh;
       display: flex;
       justify-content: center;
-      padding: 16px 10px;
+      padding: 18px 12px;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(57, 255, 20, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(57, 255, 20, 0.04) 1px, transparent 1px);
+      background-size: 26px 26px;
+      pointer-events: none;
+      z-index: 0;
     }
     .hidden { display: none !important; }
 
     .sketch-frame {
+      position: relative;
+      z-index: 1;
       width: 100%;
       max-width: 420px;
-      border: 2px solid #587564;
-      background: #111814;
-      padding: 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      box-shadow: 0 0 24px rgba(57, 255, 20, 0.08);
+      gap: 13px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65), 0 0 24px rgba(57, 255, 20, 0.10);
+      animation: frameIn 0.28s ease-out;
+    }
+    @keyframes frameIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
     }
 
     .logo-box {
-      border: 1.5px solid #587564;
-      height: 155px;
+      position: relative;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      height: 162px;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: #0b100d;
+      background: linear-gradient(180deg, rgba(16, 36, 23, 0.65), rgba(6, 12, 9, 0.95));
+      overflow: hidden;
+    }
+    .logo-box::after {
+      content: "";
+      position: absolute;
+      left: 0; right: 0; height: 18px;
+      background: linear-gradient(to bottom, transparent, rgba(57, 255, 20, 0.24), transparent);
+      animation: sweep 3.2s linear infinite;
+      pointer-events: none;
+    }
+    @keyframes sweep { 0% { top: -20px; } 100% { top: 100%; } }
+
+    .radar-ring {
+      position: absolute;
+      width: 128px; height: 128px;
+      border-radius: 50%;
+      border: 1.5px dashed rgba(57, 255, 20, 0.55);
+      animation: spin360 9s linear infinite;
     }
     .logo-circle {
-      width: 106px;
-      height: 106px;
+      position: relative; z-index: 2;
+      width: 106px; height: 106px;
       border-radius: 50%;
-      border: 1.5px solid #39ff14;
+      border: 2px solid var(--neon);
       overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: #060a08;
-      color: #39ff14;
-      font-size: 14px;
-      font-weight: 700;
-      text-align: center;
+      display: flex; align-items: center; justify-content: center;
+      background: #060b08;
+      color: var(--neon);
+      font-size: 14px; font-weight: 700;
+      box-shadow: 0 0 22px rgba(57, 255, 20, 0.32);
     }
     .logo-circle img { width: 100%; height: 100%; object-fit: cover; }
 
-    .section-label { font-size: 17px; font-weight: 600; text-align: center; color: #e8f8ee; }
+    .section-label { font-size: 16px; font-weight: 700; text-align: center; color: #f2fff6; letter-spacing: 0.6px; }
     .brand-footer {
-      text-align: center;
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: 0.6px;
-      padding-top: 6px;
-      color: #39ff14;
+      text-align: center; font-size: 20px; font-weight: 700; letter-spacing: 1.2px;
+      padding-top: 6px; color: var(--neon); text-shadow: 0 0 12px rgba(57, 255, 20, 0.35);
     }
 
     .pill-input, .pill-select {
       width: 100%;
-      border: 1.5px solid #587564;
-      border-radius: 18px;
-      background: #0b100d;
-      color: #e6f5ec;
-      padding: 11px 16px;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      background: rgba(5, 11, 8, 0.92);
+      color: #e9fff0;
+      padding: 12px 15px;
       font-size: 14px;
       outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
     }
-    .pill-input:focus, .pill-select:focus { border-color: #39ff14; }
+    .pill-input:focus, .pill-select:focus {
+      border-color: var(--neon);
+      box-shadow: 0 0 14px rgba(57, 255, 20, 0.25);
+    }
 
     .pill-btn {
       width: 100%;
-      border: 1.5px solid #39ff14;
-      border-radius: 18px;
-      background: #142c1d;
-      color: #b7ffae;
-      padding: 10px 16px;
-      font-size: 14px;
-      font-weight: 700;
+      border: 1.5px solid var(--neon);
+      border-radius: 14px;
+      background: linear-gradient(180deg, #1d5733 0%, #0d2b18 100%);
+      color: #ffffff;
+      padding: 12px 16px;
+      font-size: 14px; font-weight: 700; letter-spacing: 0.8px;
       cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 14px rgba(57, 255, 20, 0.2);
+      transition: transform 0.12s, box-shadow 0.2s;
     }
-    .err-text { color: #ff7b7b; font-size: 12px; text-align: center; }
+    .pill-btn:active { transform: translateY(2px); }
+    .err-text { color: #ff8c8c; font-size: 12px; text-align: center; }
 
-    .menu-top { text-align: center; border-bottom: 1.5px solid #587564; padding-bottom: 10px; }
+    .menu-top {
+      text-align: center;
+      border-bottom: 1.5px solid var(--border);
+      padding-bottom: 12px;
+      position: relative;
+    }
     .menu-top .logo-circle { margin: 0 auto 10px auto; width: 96px; height: 96px; }
-    .menu-top h2 { font-size: 21px; letter-spacing: 0.5px; color: #f0fff5; }
+    .menu-top h2 { font-size: 21px; letter-spacing: 1px; color: var(--neon); }
 
-    .menu-grid { border: 1.5px solid #587564; }
+    .menu-grid {
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      background: rgba(7, 14, 10, 0.85);
+    }
     .menu-row {
-      display: flex;
-      align-items: center;
-      border-bottom: 1.5px solid #587564;
-      background: #0c120f;
+      display: flex; align-items: center;
+      border-bottom: 1px solid rgba(57, 255, 20, 0.22);
       cursor: pointer;
+      transition: background 0.2s, transform 0.15s;
     }
     .menu-row:last-child { border-bottom: none; }
+    .menu-row:hover { background: rgba(57, 255, 20, 0.09); }
+    .menu-row:active { transform: scale(0.99); }
     .menu-row-left {
-      width: 78px;
-      min-height: 78px;
-      border-right: 1.5px solid #587564;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
+      width: 78px; min-height: 78px;
+      border-right: 1px solid rgba(57, 255, 20, 0.22);
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
     .mini-logo {
-      width: 50px;
-      height: 50px;
-      border-radius: 50%;
-      border: 1.5px solid #39ff14;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 11px;
-      font-weight: 700;
-      color: #39ff14;
+      width: 48px; height: 48px; border-radius: 50%;
+      border: 1.5px solid var(--neon);
+      display: flex; align-items: center; justify-content: center;
+      color: var(--neon);
+      background: rgba(57, 255, 20, 0.08);
+      overflow: hidden;
+      box-shadow: 0 0 12px rgba(57, 255, 20, 0.22);
     }
-    .menu-row-title { padding: 12px 14px; font-size: 16px; font-weight: 600; flex: 1; }
+    .menu-row-title { padding: 12px 14px; font-size: 15.5px; font-weight: 700; flex: 1; }
 
     .page-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .back-btn {
-      border: 1.5px solid #587564;
-      background: #0c120f;
-      color: #d6f5e1;
-      padding: 5px 10px;
-      font-size: 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      background: rgba(16, 32, 22, 0.85);
+      color: var(--neon-soft);
+      padding: 6px 11px;
+      font-size: 12px; font-weight: 700;
       cursor: pointer;
     }
 
     .tf-row {
-      display: grid;
-      grid-template-columns: repeat(9, 1fr);
-      border: 1.5px solid #587564;
+      display: grid; grid-template-columns: repeat(9, 1fr);
+      border: 1.5px solid var(--border); border-radius: 10px; overflow: hidden;
     }
     .tf-btn {
-      border: none;
-      border-right: 1px solid #3b5244;
-      background: #0b100d;
-      color: #cfe8d8;
-      padding: 8px 2px;
-      font-size: 11px;
-      font-weight: 700;
-      cursor: pointer;
+      border: none; border-right: 1px solid rgba(57, 255, 20, 0.2);
+      background: rgba(8, 15, 11, 0.9); color: #cbead6;
+      padding: 9px 2px; font-size: 11px; font-weight: 700; cursor: pointer;
+      transition: background 0.18s, color 0.18s;
     }
     .tf-btn:last-child { border-right: none; }
-    .tf-btn.active { background: #1a472c; color: #39ff14; }
+    .tf-btn.active { background: #1e5c36; color: #ffffff; box-shadow: inset 0 0 10px rgba(57, 255, 20, 0.35); }
 
     .center-wrap { display: flex; justify-content: center; }
     .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .mode-pill {
-      border: 1.5px solid #587564;
-      border-radius: 18px;
-      background: #0b100d;
-      color: #e6f5ec;
-      padding: 9px 10px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
+      border: 1.5px solid var(--border); border-radius: 14px;
+      background: rgba(8, 15, 11, 0.9); color: #e2f8ea;
+      padding: 10px; font-size: 13px; font-weight: 700; cursor: pointer;
+      transition: all 0.2s;
     }
-    .mode-pill.active { border-color: #39ff14; background: #142c1d; color: #39ff14; }
+    .mode-pill.active {
+      border-color: var(--neon);
+      background: linear-gradient(180deg, #1b5231 0%, #0d2a18 100%);
+      color: var(--neon);
+      box-shadow: 0 0 14px rgba(57, 255, 20, 0.24);
+    }
 
     .loader-pill {
-      border: 1.5px solid #587564;
-      border-radius: 18px;
-      background: #080d0a;
-      padding: 9px 14px;
-      position: relative;
-      overflow: hidden;
-      cursor: pointer;
+      border: 1.5px solid var(--border); border-radius: 14px;
+      background: #070d09; padding: 10px 14px;
+      position: relative; overflow: hidden; cursor: pointer;
     }
     .loader-bar {
-      position: absolute;
-      left: 0; top: 0; bottom: 0;
-      width: 0%;
-      background: rgba(57, 255, 20, 0.24);
+      position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
+      background: linear-gradient(90deg, rgba(30, 168, 8, 0.35), rgba(57, 255, 20, 0.55));
       transition: width 0.08s linear;
     }
-    .loader-label { position: relative; z-index: 2; text-align: center; font-size: 13.5px; font-weight: 600; }
+    .loader-label { position: relative; z-index: 2; text-align: center; font-size: 13.5px; font-weight: 700; color: #ffffff; }
 
     .result-panel {
-      border: 1.5px solid #587564;
-      min-height: 205px;
-      padding: 12px;
-      background: #0b100d;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
+      border: 1.5px solid var(--border); border-radius: 14px;
+      min-height: 205px; padding: 14px;
+      background: rgba(6, 12, 9, 0.92);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 11px;
     }
     .circle-anim {
-      width: 86px;
-      height: 86px;
-      border-radius: 50%;
-      border: 2px solid #39ff14;
+      width: 96px; height: 96px; border-radius: 50%;
+      border: 2.5px dashed var(--neon);
       position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 12px;
-      font-weight: 700;
-      color: #39ff14;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 22px rgba(57, 255, 20, 0.24);
     }
-    .circle-anim.spin { animation: spin360 1.4s linear infinite; }
-    .circle-needle {
-      position: absolute;
-      width: 36px;
-      height: 2px;
-      background: #39ff14;
-      top: 50%;
-      left: 50%;
-      transform-origin: 0% 50%;
+    .circle-ring-rot {
+      position: absolute; inset: -4px; border-radius: 50%;
+      border: 2px solid transparent; border-top-color: var(--neon-soft);
+      animation: spin360 2.6s linear infinite;
     }
+    .circle-anim.spin .circle-ring-rot { animation-duration: 0.75s; border-top-color: #ffffff; }
+    .circle-label { position: relative; z-index: 2; font-size: 15px; font-weight: 700; color: var(--neon); }
     @keyframes spin360 { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
     .meta-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      border: 1.5px solid #587564;
-      font-size: 11.5px;
+      display: grid; grid-template-columns: 1fr 1fr 1fr;
+      border: 1.5px solid var(--border); border-radius: 10px; overflow: hidden; font-size: 11.5px;
+      background: rgba(6, 12, 9, 0.85);
     }
-    .meta-cell { padding: 7px 6px; border-right: 1px solid #3b5244; text-align: center; }
+    .meta-cell { padding: 8px 6px; border-right: 1px solid rgba(57, 255, 20, 0.2); text-align: center; }
     .meta-cell:last-child { border-right: none; }
 
     .preview-panel {
-      border: 1.5px solid #587564;
-      min-height: 175px;
-      position: relative;
-      background: #0b100d;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 10px;
-      overflow: hidden;
+      border: 1.5px solid var(--border); border-radius: 14px;
+      min-height: 180px; position: relative;
+      background: rgba(6, 12, 9, 0.92);
+      display: flex; align-items: center; justify-content: center;
+      padding: 10px; overflow: hidden;
     }
     .clear-btn {
-      position: absolute;
-      top: 6px;
-      right: 8px;
-      z-index: 4;
-      width: 26px;
-      height: 26px;
-      border: 1.5px solid #ff7b7b;
-      background: #1b0c0e;
-      color: #ff9c9c;
-      font-size: 15px;
-      font-weight: 700;
-      cursor: pointer;
+      position: absolute; top: 8px; right: 8px; z-index: 4;
+      width: 28px; height: 28px; border-radius: 50%;
+      border: 1.5px solid var(--danger); background: rgba(35, 10, 12, 0.92);
+      color: #ff9c9c; font-size: 15px; font-weight: 700; cursor: pointer;
     }
     .scan-laser {
-      position: absolute;
-      left: 0; right: 0;
-      height: 18px;
-      background: linear-gradient(to bottom, transparent, rgba(57, 255, 20, 0.35), transparent);
-      border-top: 1px solid #39ff14;
-      animation: laserMove 1.2s linear infinite;
-      pointer-events: none;
+      position: absolute; left: 0; right: 0; height: 20px;
+      background: linear-gradient(to bottom, transparent, rgba(57, 255, 20, 0.45), transparent);
+      border-top: 1.5px solid var(--neon);
+      animation: laserMove 1.15s linear infinite; pointer-events: none; z-index: 3;
     }
-    @keyframes laserMove { 0% { top: -18px; } 100% { top: 100%; } }
-    .preview-panel img { max-width: 100%; max-height: 200px; display: block; }
+    @keyframes laserMove { 0% { top: -20px; } 100% { top: 100%; } }
+    .preview-panel img { max-width: 100%; max-height: 205px; border-radius: 8px; display: block; }
   </style>
 </head>
 <body>
   <!-- 1. TSM LOGIN PAGE -->
   <section id="pageLogin" class="sketch-frame">
     <div class="logo-box">
+      <div class="radar-ring"></div>
       <div class="logo-circle">
-        <img src="/static/tsm_logo.png" onerror="this.style.display='none';this.parentElement.textContent='TSM logo';" alt="TSM logo" />
+        <img src="/static/tsm_logo.png" onerror="this.style.display='none';this.parentElement.textContent='TSM';" alt="TSM logo" />
       </div>
     </div>
     <div class="section-label">Account</div>
@@ -287,25 +305,25 @@
   <section id="pageMenu" class="sketch-frame hidden">
     <div class="menu-top">
       <div class="logo-circle">
-        <img src="/static/tsm_logo.png" onerror="this.style.display='none';this.parentElement.textContent='TSM logo';" alt="TSM logo" />
+        <img src="/static/tsm_logo.png" onerror="this.style.display='none';this.parentElement.textContent='TSM';" alt="TSM logo" />
       </div>
       <h2>TSM TRADER 99</h2>
     </div>
     <div class="menu-grid">
       <div id="openAutoBtn" class="menu-row">
-        <div class="menu-row-left"><div class="mini-logo">logo</div></div>
+        <div class="menu-row-left"><div class="mini-logo" data-slot="auto"></div></div>
         <div class="menu-row-title">Auto SIGNAL</div>
       </div>
       <div id="openScanBtn" class="menu-row">
-        <div class="menu-row-left"><div class="mini-logo">logo</div></div>
+        <div class="menu-row-left"><div class="mini-logo" data-slot="scan"></div></div>
         <div class="menu-row-title">SCREENSHOT ANALYSIS</div>
       </div>
       <div id="openFutureBtn" class="menu-row">
-        <div class="menu-row-left"><div class="mini-logo">logo</div></div>
+        <div class="menu-row-left"><div class="mini-logo" data-slot="future"></div></div>
         <div class="menu-row-title">FUTURE SIGNAL</div>
       </div>
     </div>
-    <div id="futureNote" class="err-text hidden" style="color:#ffd27d;">FUTURE SIGNAL: WAIT / Preview lock active</div>
+    <div id="futureNote" class="err-text hidden" style="color:var(--warn);">FUTURE SIGNAL: WAIT / Preview lock active</div>
     <div class="brand-footer">TSM TRADER 99</div>
   </section>
 
@@ -314,9 +332,9 @@
     <div class="page-head">
       <button class="back-btn" data-back="menu" type="button">&lt;- Menu</button>
       <div class="section-label">Auto Signal</div>
-      <span style="width:52px;"></span>
+      <span style="width:56px;"></span>
     </div>
-    <div class="section-label" style="font-size:15px;">Timeframe</div>
+    <div class="section-label" style="font-size:14.5px;">Timeframe</div>
     <div class="tf-row" id="autoTfBar">
       <button class="tf-btn" data-tf="5S" type="button">5S</button>
       <button class="tf-btn" data-tf="10S" type="button">10S</button>
@@ -329,7 +347,7 @@
       <button class="tf-btn" data-tf="10M" type="button">10M</button>
     </div>
     <div class="center-wrap">
-      <select id="autoPairSelect" class="pill-select" style="max-width:230px;text-align:center;">
+      <select id="autoPairSelect" class="pill-select" style="max-width:240px;text-align:center;">
         <option value="">All pairs</option>
       </select>
     </div>
@@ -342,12 +360,12 @@
       <div id="autoLoaderText" class="loader-label">Loading Animation 1-100%</div>
     </div>
     <div class="result-panel">
-      <div class="section-label" style="font-size:15px;">Result</div>
+      <div class="section-label" style="font-size:14.5px;">Result</div>
       <div id="autoCircle" class="circle-anim">
-        <div class="circle-needle"></div>
-        <span id="autoCircleText">WAIT</span>
+        <div class="circle-ring-rot"></div>
+        <span id="autoCircleText" class="circle-label">WAIT</span>
       </div>
-      <div id="autoResultText" style="font-size:12px;color:#ffd27d;text-align:center;">
+      <div id="autoResultText" style="font-size:12px;color:var(--warn);text-align:center;">
         Preview / WAIT lock (no live screenshot attached)
       </div>
     </div>
@@ -359,10 +377,10 @@
     <div class="page-head">
       <button class="back-btn" data-back="menu" type="button">&lt;- Menu</button>
       <div class="section-label">Screenshot Analysis</div>
-      <span style="width:52px;"></span>
+      <span style="width:56px;"></span>
     </div>
     <div class="center-wrap">
-      <select id="scanPairSelect" class="pill-select" style="max-width:230px;text-align:center;">
+      <select id="scanPairSelect" class="pill-select" style="max-width:240px;text-align:center;">
         <option value="">All pairs</option>
       </select>
     </div>
@@ -399,7 +417,7 @@
       <img id="scanPreviewImg" class="hidden" alt="Chart Preview" />
     </div>
     <div class="result-panel" style="min-height:125px;">
-      <div class="section-label" style="font-size:15px;">Result</div>
+      <div class="section-label" style="font-size:14.5px;">Result</div>
       <div id="scanResultText" style="font-size:13px;text-align:center;">Upload chart screenshot to analyze</div>
     </div>
     <div class="brand-footer">TSM TRADER 99</div>
@@ -410,10 +428,25 @@
       OTC: ["USD/BDT (OTC)", "USD/BRL (OTC)", "EUR/USD (OTC)", "GBP/USD (OTC)"],
       REAL: ["EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD"]
     };
+    const RANDOM_LOGOS = [
+      '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>',
+      '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>',
+      '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="12" r="3"/></svg>',
+      '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 5v8l-8 5-8-5V8l8-5z"/></svg>',
+      '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 17V7M12 19V5M18 15V9"/></svg>'
+    ];
     let token = "";
     let mode = "OTC";
     let tf = "1M";
     let selectedPair = "";
+
+    function renderRandomMenuLogos() {
+      const pool = [...RANDOM_LOGOS].sort(() => Math.random() - 0.5);
+      document.querySelectorAll(".mini-logo[data-slot]").forEach((el, idx) => {
+        el.innerHTML = pool[idx % pool.length];
+      });
+    }
+    renderRandomMenuLogos();
 
     const pages = {
       login: document.getElementById("pageLogin"),
@@ -422,7 +455,16 @@
       scan: document.getElementById("pageScan")
     };
     function showPage(name) {
-      Object.entries(pages).forEach(([k, el]) => el.classList.toggle("hidden", k !== name));
+      if (name === "menu") renderRandomMenuLogos();
+      Object.entries(pages).forEach(([k, el]) => {
+        const hide = k !== name;
+        el.classList.toggle("hidden", hide);
+        if (!hide) {
+          el.style.animation = "none";
+          void el.offsetWidth;
+          el.style.animation = "frameIn 0.26s ease-out";
+        }
+      });
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
@@ -526,7 +568,10 @@
       syncPairMeta();
     });
 
+    let autoBusy = false;
     document.getElementById("autoLoaderBtn").addEventListener("click", () => {
+      if (autoBusy) return;
+      autoBusy = true;
       const bar = document.getElementById("autoLoaderBar");
       const txt = document.getElementById("autoLoaderText");
       const circle = document.getElementById("autoCircle");
@@ -544,6 +589,7 @@
           label.textContent = "WAIT";
           document.getElementById("autoResultText").textContent =
             `${mode} | ${selectedPair || "All pairs"} | ${tf} -> Preview / WAIT lock`;
+          autoBusy = false;
         }
       }, 60);
     });
