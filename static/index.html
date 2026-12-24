@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <title>TSM TRADER 99</title>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <style>
@@ -62,14 +63,12 @@
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
 
-    /* চারকোনা Hero Box (লোগো + ঘূর্ণায়মান সার্কেল + বড় টাইটেল) */
     .hero-square-box {
       position: relative;
       border: 1.5px solid rgba(57, 255, 20, 0.55);
       border-radius: 14px;
       padding: 20px 14px 18px;
-      background:
-        linear-gradient(180deg, rgba(18, 42, 27, 0.65) 0%, rgba(6, 13, 9, 0.96) 100%);
+      background: linear-gradient(180deg, rgba(18, 42, 27, 0.65) 0%, rgba(6, 13, 9, 0.96) 100%);
       text-align: center;
       overflow: hidden;
       box-shadow: inset 0 0 24px rgba(57, 255, 20, 0.10), 0 0 20px rgba(57, 255, 20, 0.12);
@@ -182,15 +181,11 @@
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 14px rgba(57, 255, 20, 0.2);
       transition: transform 0.12s, box-shadow 0.2s;
     }
+    .pill-btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .pill-btn:active { transform: translateY(2px); }
     .err-text { color: #ff8c8c; font-size: 12px; text-align: center; }
 
-    /* ৩টি আলাদা ইউনিক অ্যানিমেটেড রো */
-    .menu-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
+    .menu-stack { display: flex; flex-direction: column; gap: 12px; }
     .unique-row {
       position: relative;
       display: flex;
@@ -200,7 +195,7 @@
       border-radius: 16px;
       cursor: pointer;
       overflow: hidden;
-      transition: transform 0.18s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+      transition: transform 0.18s ease, box-shadow 0.22s ease;
     }
     .unique-row::before {
       content: "";
@@ -235,45 +230,15 @@
     }
 
     .row-icon-ring {
-      position: relative;
-      width: 56px;
-      height: 56px;
-      border-radius: 16px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
+      width: 56px; height: 56px; border-radius: 16px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
-    .row-auto .row-icon-ring {
-      background: rgba(57, 255, 20, 0.14);
-      border: 1.5px solid var(--neon);
-      color: var(--neon);
-      animation: iconPulseGreen 2.4s ease-in-out infinite;
-    }
-    .row-scan .row-icon-ring {
-      background: rgba(44, 245, 216, 0.14);
-      border: 1.5px solid var(--cyan);
-      color: var(--cyan);
-      animation: iconPulseCyan 2.7s ease-in-out infinite;
-    }
-    .row-future .row-icon-ring {
-      background: rgba(255, 183, 3, 0.14);
-      border: 1.5px solid var(--warn);
-      color: var(--warn);
-      animation: iconPulseAmber 3s ease-in-out infinite;
-    }
-    @keyframes iconPulseGreen {
-      0%, 100% { box-shadow: 0 0 10px rgba(57, 255, 20, 0.25); }
-      50% { box-shadow: 0 0 22px rgba(57, 255, 20, 0.65); }
-    }
-    @keyframes iconPulseCyan {
-      0%, 100% { box-shadow: 0 0 10px rgba(44, 245, 216, 0.25); }
-      50% { box-shadow: 0 0 22px rgba(44, 245, 216, 0.65); }
-    }
-    @keyframes iconPulseAmber {
-      0%, 100% { box-shadow: 0 0 10px rgba(255, 183, 3, 0.25); }
-      50% { box-shadow: 0 0 22px rgba(255, 183, 3, 0.6); }
-    }
+    .row-auto .row-icon-ring { background: rgba(57, 255, 20, 0.14); border: 1.5px solid var(--neon); color: var(--neon); animation: iconPulseGreen 2.4s ease-in-out infinite; }
+    .row-scan .row-icon-ring { background: rgba(44, 245, 216, 0.14); border: 1.5px solid var(--cyan); color: var(--cyan); animation: iconPulseCyan 2.7s ease-in-out infinite; }
+    .row-future .row-icon-ring { background: rgba(255, 183, 3, 0.14); border: 1.5px solid var(--warn); color: var(--warn); animation: iconPulseAmber 3s ease-in-out infinite; }
+    @keyframes iconPulseGreen { 0%, 100% { box-shadow: 0 0 10px rgba(57, 255, 20, 0.25); } 50% { box-shadow: 0 0 22px rgba(57, 255, 20, 0.65); } }
+    @keyframes iconPulseCyan { 0%, 100% { box-shadow: 0 0 10px rgba(44, 245, 216, 0.25); } 50% { box-shadow: 0 0 22px rgba(44, 245, 216, 0.65); } }
+    @keyframes iconPulseAmber { 0%, 100% { box-shadow: 0 0 10px rgba(255, 183, 3, 0.25); } 50% { box-shadow: 0 0 22px rgba(255, 183, 3, 0.6); } }
 
     .row-text-wrap { flex: 1; }
     .row-title { font-size: 16px; font-weight: 700; letter-spacing: 0.7px; }
@@ -285,24 +250,16 @@
 
     .page-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .back-btn {
-      border: 1.5px solid var(--border);
-      border-radius: 10px;
-      background: rgba(16, 32, 22, 0.85);
-      color: var(--neon-soft);
-      padding: 6px 11px;
-      font-size: 12px; font-weight: 700;
-      cursor: pointer;
+      border: 1.5px solid var(--border); border-radius: 10px;
+      background: rgba(16, 32, 22, 0.85); color: var(--neon-soft);
+      padding: 6px 11px; font-size: 12px; font-weight: 700; cursor: pointer;
     }
 
-    .tf-row {
-      display: grid; grid-template-columns: repeat(9, 1fr);
-      border: 1.5px solid var(--border); border-radius: 10px; overflow: hidden;
-    }
+    .tf-row { display: grid; grid-template-columns: repeat(9, 1fr); border: 1.5px solid var(--border); border-radius: 10px; overflow: hidden; }
     .tf-btn {
       border: none; border-right: 1px solid rgba(57, 255, 20, 0.2);
       background: rgba(8, 15, 11, 0.9); color: #cbead6;
       padding: 9px 2px; font-size: 11px; font-weight: 700; cursor: pointer;
-      transition: background 0.18s, color 0.18s;
     }
     .tf-btn:last-child { border-right: none; }
     .tf-btn.active { background: #1e5c36; color: #ffffff; box-shadow: inset 0 0 10px rgba(57, 255, 20, 0.35); }
@@ -313,7 +270,6 @@
       border: 1.5px solid var(--border); border-radius: 14px;
       background: rgba(8, 15, 11, 0.9); color: #e2f8ea;
       padding: 10px; font-size: 13px; font-weight: 700; cursor: pointer;
-      transition: all 0.2s;
     }
     .mode-pill.active {
       border-color: var(--neon);
@@ -342,8 +298,7 @@
     }
     .circle-anim {
       width: 96px; height: 96px; border-radius: 50%;
-      border: 2.5px dashed var(--neon);
-      position: relative;
+      border: 2.5px dashed var(--neon); position: relative;
       display: flex; align-items: center; justify-content: center;
       box-shadow: 0 0 22px rgba(57, 255, 20, 0.24);
     }
@@ -390,7 +345,7 @@
   </style>
 </head>
 <body>
-  <!-- 1. TSM LOGIN PAGE -->
+  <!-- 1. LOGIN -->
   <section id="pageLogin" class="sketch-frame">
     <div class="hero-square-box">
       <div class="orbit-stage">
@@ -403,14 +358,14 @@
       <div class="modern-brand-title">TSM TRADER 99</div>
     </div>
     <div class="section-label">Account</div>
-    <input id="nickInput" class="pill-input" type="text" placeholder="Nick name" />
-    <input id="passInput" class="pill-input" type="password" placeholder="Password" />
+    <input id="nickInput" class="pill-input" type="text" placeholder="Nick name" autocomplete="username" />
+    <input id="passInput" class="pill-input" type="password" placeholder="Password" autocomplete="current-password" />
     <button id="loginBtn" class="pill-btn" type="button">Login</button>
     <div id="loginError" class="err-text hidden"></div>
     <div class="brand-footer">TSM TRADER 99</div>
   </section>
 
-  <!-- 2. TSM UI PAGE (MENU) -->
+  <!-- 2. MENU -->
   <section id="pageMenu" class="sketch-frame hidden">
     <div class="hero-square-box">
       <div class="orbit-stage">
@@ -422,7 +377,6 @@
       </div>
       <div class="modern-brand-title">TSM TRADER 99</div>
     </div>
-
     <div class="menu-stack">
       <div id="openAutoBtn" class="unique-row row-auto">
         <div class="row-icon-ring">
@@ -436,7 +390,6 @@
         </div>
         <div class="row-arrow">›</div>
       </div>
-
       <div id="openScanBtn" class="unique-row row-scan">
         <div class="row-icon-ring">
           <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -451,7 +404,6 @@
         </div>
         <div class="row-arrow">›</div>
       </div>
-
       <div id="openFutureBtn" class="unique-row row-future">
         <div class="row-icon-ring">
           <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -466,12 +418,11 @@
         <div class="row-arrow">›</div>
       </div>
     </div>
-
     <div id="futureNote" class="err-text hidden" style="color:var(--warn);">FUTURE SIGNAL: WAIT / Preview lock active</div>
     <div class="brand-footer">TSM TRADER 99</div>
   </section>
 
-  <!-- 3. AUTO SIGNAL PAGE -->
+  <!-- 3. AUTO SIGNAL -->
   <section id="pageAuto" class="sketch-frame hidden">
     <div class="page-head">
       <button class="back-btn" data-back="menu" type="button">&lt;- Menu</button>
@@ -516,7 +467,7 @@
     <div class="brand-footer">TSM TRADER 99</div>
   </section>
 
-  <!-- 4. SCREENSHOT ANALYSIS PAGE -->
+  <!-- 4. SCREENSHOT ANALYSIS -->
   <section id="pageScan" class="sketch-frame hidden">
     <div class="page-head">
       <button class="back-btn" data-back="menu" type="button">&lt;- Menu</button>
@@ -537,4 +488,274 @@
       <div id="scanUtcMeta" class="meta-cell">UTC: --:--:--</div>
       <div id="scanCandleMeta" class="meta-cell">Candle: 00:--</div>
     </div>
-    <div class="
+    <div class="tf-row" id="scanTfBar">
+      <button class="tf-btn" data-tf="5S" type="button">5S</button>
+      <button class="tf-btn" data-tf="10S" type="button">10S</button>
+      <button class="tf-btn" data-tf="15S" type="button">15S</button>
+      <button class="tf-btn" data-tf="30S" type="button">30S</button>
+      <button class="tf-btn active" data-tf="1M" type="button">1M</button>
+      <button class="tf-btn" data-tf="2M" type="button">2M</button>
+      <button class="tf-btn" data-tf="4M" type="button">4M</button>
+      <button class="tf-btn" data-tf="5M" type="button">5M</button>
+      <button class="tf-btn" data-tf="10M" type="button">10M</button>
+    </div>
+    <div class="two-col">
+      <button id="galleryBtn" class="mode-pill" type="button">Gallery</button>
+      <button id="cameraBtn" class="mode-pill" type="button">Camera</button>
+    </div>
+    <input id="galleryInput" type="file" accept="image/*" class="hidden" />
+    <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+    <div class="preview-panel">
+      <button id="clearScanBtn" class="clear-btn" type="button" title="Clear">×</button>
+      <div id="scanLaser" class="scan-laser hidden"></div>
+      <div id="scanPlaceholder" style="font-size:13px;color:#9ab8a3;">Screenshot Animation</div>
+      <img id="scanPreviewImg" class="hidden" alt="Chart Preview" />
+    </div>
+    <div class="result-panel" style="min-height:125px;">
+      <div class="section-label" style="font-size:14.5px;">Result</div>
+      <div id="scanResultText" style="font-size:13px;text-align:center;">Upload chart screenshot to analyze</div>
+    </div>
+    <div class="brand-footer">TSM TRADER 99</div>
+  </section>
+
+  <script>
+    const FALLBACK = {
+      OTC: ["USD/BDT (OTC)", "USD/BRL (OTC)", "EUR/USD (OTC)", "GBP/USD (OTC)"],
+      REAL: ["EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD"]
+    };
+    let token = "";
+    let mode = "OTC";
+    let tf = "1M";
+    let selectedPair = "";
+
+    const pages = {
+      login: document.getElementById("pageLogin"),
+      menu: document.getElementById("pageMenu"),
+      auto: document.getElementById("pageAuto"),
+      scan: document.getElementById("pageScan")
+    };
+    function showPage(name) {
+      Object.entries(pages).forEach(([k, el]) => {
+        const hide = k !== name;
+        el.classList.toggle("hidden", hide);
+        if (!hide) {
+          el.style.animation = "none";
+          void el.offsetWidth;
+          el.style.animation = "frameIn 0.26s ease-out";
+        }
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function updateClocks() {
+      const now = new Date();
+      const utc = now.toISOString().slice(11, 19);
+      const rem = String(59 - now.getUTCSeconds()).padStart(2, "0");
+      document.getElementById("scanUtcMeta").textContent = "UTC: " + utc;
+      document.getElementById("scanCandleMeta").textContent = "Candle: 00:" + rem;
+    }
+    setInterval(updateClocks, 1000);
+    updateClocks();
+
+    function syncPairMeta() {
+      document.getElementById("scanPairMeta").textContent = "Pair: " + (selectedPair || "-");
+    }
+
+    function populatePairs(list) {
+      const opts = ['<option value="">All pairs</option>'].concat(
+        list.map(p => `<option value="${p}">${p}</option>`)
+      ).join("");
+      const aSel = document.getElementById("autoPairSelect");
+      const sSel = document.getElementById("scanPairSelect");
+      aSel.innerHTML = opts;
+      sSel.innerHTML = opts;
+      if (list.length) {
+        selectedPair = list[0];
+        aSel.value = selectedPair;
+        sSel.value = selectedPair;
+      }
+      syncPairMeta();
+    }
+
+    async function loadPairs(nextMode) {
+      mode = nextMode;
+      ["autoOtcBtn", "scanOtcBtn"].forEach(id => document.getElementById(id).classList.toggle("active", mode === "OTC"));
+      ["autoRealBtn", "scanRealBtn"].forEach(id => document.getElementById(id).classList.toggle("active", mode === "REAL"));
+      populatePairs(FALLBACK[mode] || FALLBACK.OTC);
+      if (!token) return;
+      try {
+        const r = await fetch(`/api/markets?mode=${encodeURIComponent(mode)}`, {
+          cache: "no-store",
+          headers: { "X-Access-Key": token }
+        });
+        if (r.ok) {
+          const d = await r.json();
+          if (Array.isArray(d.pairs) && d.pairs.length) {
+            populatePairs(d.pairs.map(x => x.pair || x));
+          }
+        }
+      } catch (_) {}
+    }
+
+    const nickInput = document.getElementById("nickInput");
+    const passInput = document.getElementById("passInput");
+    const loginBtn = document.getElementById("loginBtn");
+    const savedNick = localStorage.getItem("tsm_nick_name");
+    if (savedNick) nickInput.value = savedNick;
+
+    async function handleLogin() {
+      const nick = nickInput.value.trim();
+      const pass = passInput.value.trim();
+      const err = document.getElementById("loginError");
+      err.classList.add("hidden");
+
+      if (!pass) {
+        err.textContent = "Password required";
+        err.classList.remove("hidden");
+        return;
+      }
+      if (nick) localStorage.setItem("tsm_nick_name", nick);
+
+      loginBtn.disabled = true;
+      loginBtn.textContent = "Checking...";
+      try {
+        const r = await fetch("/api/auth", {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: pass })
+        });
+        let d = {};
+        try { d = await r.json(); } catch (_) {}
+        if (!r.ok || d.ok === false) {
+          err.textContent = d.detail || "Incorrect password";
+          err.classList.remove("hidden");
+          return;
+        }
+        token = d.token || d.access_key || pass;
+        await loadPairs("OTC");
+        showPage("menu");
+      } catch (e) {
+        err.textContent = "Server error: " + (e && e.message ? e.message : "network");
+        err.classList.remove("hidden");
+      } finally {
+        loginBtn.disabled = false;
+        loginBtn.textContent = "Login";
+      }
+    }
+
+    loginBtn.addEventListener("click", handleLogin);
+    passInput.addEventListener("keydown", e => { if (e.key === "Enter") handleLogin(); });
+    nickInput.addEventListener("keydown", e => { if (e.key === "Enter") passInput.focus(); });
+
+    document.getElementById("openAutoBtn").addEventListener("click", () => showPage("auto"));
+    document.getElementById("openScanBtn").addEventListener("click", () => showPage("scan"));
+    document.getElementById("openFutureBtn").addEventListener("click", () => {
+      document.getElementById("futureNote").classList.toggle("hidden");
+    });
+    document.querySelectorAll("[data-back='menu']").forEach(b => b.addEventListener("click", () => showPage("menu")));
+
+    document.querySelectorAll(".tf-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        tf = btn.dataset.tf;
+        document.querySelectorAll(".tf-btn").forEach(c => c.classList.toggle("active", c.dataset.tf === tf));
+      });
+    });
+
+    document.getElementById("autoOtcBtn").addEventListener("click", () => loadPairs("OTC"));
+    document.getElementById("scanOtcBtn").addEventListener("click", () => loadPairs("OTC"));
+    document.getElementById("autoRealBtn").addEventListener("click", () => loadPairs("REAL"));
+    document.getElementById("scanRealBtn").addEventListener("click", () => loadPairs("REAL"));
+
+    document.getElementById("autoPairSelect").addEventListener("change", e => {
+      selectedPair = e.target.value;
+      document.getElementById("scanPairSelect").value = selectedPair;
+      syncPairMeta();
+    });
+    document.getElementById("scanPairSelect").addEventListener("change", e => {
+      selectedPair = e.target.value;
+      document.getElementById("autoPairSelect").value = selectedPair;
+      syncPairMeta();
+    });
+
+    let autoBusy = false;
+    document.getElementById("autoLoaderBtn").addEventListener("click", () => {
+      if (autoBusy) return;
+      autoBusy = true;
+      const bar = document.getElementById("autoLoaderBar");
+      const txt = document.getElementById("autoLoaderText");
+      const circle = document.getElementById("autoCircle");
+      const label = document.getElementById("autoCircleText");
+      circle.classList.add("spin");
+      label.textContent = "SCAN";
+      let p = 0;
+      const iv = setInterval(() => {
+        p += 5;
+        bar.style.width = p + "%";
+        txt.textContent = `Loading Animation ${p}%`;
+        if (p >= 100) {
+          clearInterval(iv);
+          circle.classList.remove("spin");
+          label.textContent = "WAIT";
+          document.getElementById("autoResultText").textContent =
+            `${mode} | ${selectedPair || "All pairs"} | ${tf} -> Preview / WAIT lock`;
+          autoBusy = false;
+        }
+      }, 60);
+    });
+
+    const gInput = document.getElementById("galleryInput");
+    const cInput = document.getElementById("cameraInput");
+    document.getElementById("galleryBtn").addEventListener("click", () => gInput.click());
+    document.getElementById("cameraBtn").addEventListener("click", () => cInput.click());
+
+    function clearScan() {
+      gInput.value = ""; cInput.value = "";
+      document.getElementById("scanPreviewImg").classList.add("hidden");
+      document.getElementById("scanLaser").classList.add("hidden");
+      document.getElementById("scanPlaceholder").classList.remove("hidden");
+      document.getElementById("scanResultText").textContent = "Upload chart screenshot to analyze";
+    }
+    document.getElementById("clearScanBtn").addEventListener("click", clearScan);
+
+    async function analyzeFile(file) {
+      if (!file) return;
+      const img = document.getElementById("scanPreviewImg");
+      const laser = document.getElementById("scanLaser");
+      img.src = URL.createObjectURL(file);
+      img.classList.remove("hidden");
+      laser.classList.remove("hidden");
+      document.getElementById("scanPlaceholder").classList.add("hidden");
+      document.getElementById("scanResultText").textContent = "Analyzing...";
+
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("market_mode", mode);
+      fd.append("selected_pair", selectedPair || "N/A");
+      fd.append("trade_time", tf);
+
+      try {
+        const r = await fetch("/api/analyze", {
+          method: "POST",
+          cache: "no-store",
+          headers: token ? { "X-Access-Key": token } : {},
+          body: fd
+        });
+        const d = await r.json();
+        laser.classList.add("hidden");
+        if (!r.ok) {
+          document.getElementById("scanResultText").textContent = d.detail || "Analysis error";
+          return;
+        }
+        document.getElementById("scanResultText").innerHTML =
+          `<b>${d.signal}</b> (${d.confidence}%) | ${d.selected_pair || selectedPair} | ${d.trend}`;
+      } catch (_) {
+        laser.classList.add("hidden");
+        document.getElementById("scanResultText").textContent = "Network error";
+      }
+    }
+    gInput.addEventListener("change", e => analyzeFile(e.target.files[0]));
+    cInput.addEventListener("change", e => analyzeFile(e.target.files[0]));
+  </script>
+</body>
+</html>
