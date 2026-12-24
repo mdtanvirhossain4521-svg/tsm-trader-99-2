@@ -342,6 +342,240 @@
     }
     @keyframes laserMove { 0% { top: -20px; } 100% { top: 100%; } }
     .preview-panel img { max-width: 100%; max-height: 205px; border-radius: 8px; display: block; }
+
+    /* Updated Screenshot Analysis Unique Styles */
+    .scan-frame-unique {
+      border-color: rgba(44, 245, 216, 0.52);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.78), 0 0 28px rgba(44, 245, 216, 0.14);
+    }
+    .scan-title-badge {
+      font-family: 'Orbitron', 'Share Tech Mono', sans-serif;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: var(--cyan);
+      text-shadow: 0 0 10px rgba(44, 245, 216, 0.35);
+    }
+    .pair-search-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px;
+      border: 1.5px solid rgba(44, 245, 216, 0.38);
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(10, 27, 33, 0.78), rgba(6, 13, 16, 0.96));
+    }
+    .pair-search-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .pair-search-input {
+      width: 100%;
+      border: 1.5px solid rgba(44, 245, 216, 0.45);
+      border-radius: 12px;
+      background: rgba(4, 10, 13, 0.94);
+      color: #e9fffb;
+      padding: 10px 36px 10px 13px;
+      font-size: 13px;
+      outline: none;
+    }
+    .pair-search-input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 12px rgba(44, 245, 216, 0.25);
+    }
+    .pair-clear-mini {
+      position: absolute;
+      right: 8px;
+      border: none;
+      background: transparent;
+      color: #9cece2;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .selected-pair-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 11px;
+      background: rgba(44, 245, 216, 0.10);
+      border: 1px dashed rgba(44, 245, 216, 0.55);
+      font-size: 12px;
+    }
+    .selected-pair-chip {
+      color: var(--cyan);
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .clock-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .clock-card {
+      padding: 9px 6px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(57, 255, 20, 0.32);
+      background: linear-gradient(180deg, rgba(14, 29, 20, 0.9), rgba(6, 12, 9, 0.96));
+      text-align: center;
+    }
+    .clock-card.bd-card {
+      border-color: rgba(44, 245, 216, 0.45);
+    }
+    .clock-card.candle-card {
+      border-color: rgba(255, 183, 3, 0.45);
+    }
+    .clock-lbl {
+      font-size: 10px;
+      opacity: 0.78;
+      letter-spacing: 0.8px;
+      margin-bottom: 3px;
+    }
+    .clock-val {
+      font-family: 'Orbitron', 'Share Tech Mono', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--neon-soft);
+    }
+    .bd-card .clock-val { color: var(--cyan); }
+    .candle-card .clock-val { color: #ffd166; }
+
+    .scan-tf-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      padding: 8px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(57, 255, 20, 0.32);
+      background: rgba(6, 13, 9, 0.92);
+    }
+    .scan-tf-btn {
+      border: 1px solid rgba(57, 255, 20, 0.25);
+      border-radius: 9px;
+      background: rgba(11, 22, 16, 0.92);
+      color: #cfead9;
+      padding: 8px 4px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .scan-tf-btn.active {
+      border-color: var(--cyan);
+      background: linear-gradient(180deg, rgba(24, 92, 84, 0.95), rgba(10, 36, 33, 0.98));
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(44, 245, 216, 0.35);
+    }
+    .scan-tf-btn:disabled {
+      opacity: 0.28;
+      cursor: not-allowed;
+      border-color: rgba(255, 255, 255, 0.08);
+    }
+
+    .unique-upload-panel {
+      position: relative;
+      min-height: 215px;
+      border-radius: 18px;
+      border: 1.5px solid rgba(44, 245, 216, 0.52);
+      background:
+        radial-gradient(circle at 50% 50%, rgba(44, 245, 216, 0.08), transparent 68%),
+        linear-gradient(180deg, rgba(9, 21, 25, 0.95), rgba(5, 11, 13, 0.98));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      overflow: hidden;
+    }
+    .unique-upload-panel::before {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border: 1px dashed rgba(44, 245, 216, 0.32);
+      border-radius: 13px;
+      pointer-events: none;
+    }
+    .scan-laser-dual {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 28px;
+      background: linear-gradient(to bottom, transparent, rgba(44, 245, 216, 0.42), rgba(57, 255, 20, 0.48), transparent);
+      border-top: 2px solid var(--cyan);
+      border-bottom: 1.5px solid var(--neon);
+      box-shadow: 0 0 18px rgba(44, 245, 216, 0.65);
+      animation: laserMove 1.1s linear infinite;
+      pointer-events: none;
+      z-index: 4;
+    }
+    .enhance-tag {
+      position: absolute;
+      left: 10px;
+      bottom: 10px;
+      z-index: 4;
+      padding: 4px 9px;
+      border-radius: 8px;
+      font-size: 10.5px;
+      background: rgba(5, 15, 18, 0.88);
+      border: 1px solid rgba(57, 255, 20, 0.55);
+      color: var(--neon-soft);
+    }
+    .unique-result-box {
+      position: relative;
+      border-radius: 18px;
+      padding: 15px;
+      border: 1.5px solid rgba(57, 255, 20, 0.52);
+      background:
+        linear-gradient(135deg, rgba(14, 34, 24, 0.94), rgba(7, 17, 22, 0.96));
+      box-shadow: inset 0 0 22px rgba(44, 245, 216, 0.08), 0 10px 26px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .unique-result-box.status-error {
+      border-color: rgba(255, 89, 89, 0.82);
+      background: linear-gradient(135deg, rgba(46, 13, 17, 0.95), rgba(18, 7, 10, 0.98));
+    }
+    .unique-result-box.status-warn {
+      border-color: rgba(255, 183, 3, 0.82);
+      background: linear-gradient(135deg, rgba(46, 33, 10, 0.95), rgba(17, 12, 5, 0.98));
+    }
+    .result-header-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--cyan);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+      padding-bottom: 7px;
+    }
+    .result-status-pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: rgba(57, 255, 20, 0.16);
+      color: var(--neon-soft);
+      border: 1px solid rgba(57, 255, 20, 0.45);
+    }
+    .status-error .result-status-pill {
+      background: rgba(255, 89, 89, 0.22);
+      color: #ff9c9c;
+      border-color: rgba(255, 89, 89, 0.6);
+    }
+    .status-warn .result-status-pill {
+      background: rgba(255, 183, 3, 0.22);
+      color: #ffe08a;
+      border-color: rgba(255, 183, 3, 0.6);
+    }
+    .result-body-text {
+      font-size: 13px;
+      line-height: 1.5;
+      text-align: center;
+      color: #effff5;
+    }
   </style>
 </head>
 <body>
@@ -467,66 +701,107 @@
     <div class="brand-footer">TSM TRADER 99</div>
   </section>
 
-  <!-- 4. SCREENSHOT ANALYSIS -->
-  <section id="pageScan" class="sketch-frame hidden">
+  <!-- 4. SCREENSHOT ANALYSIS (UPDATED) -->
+  <section id="pageScan" class="sketch-frame scan-frame-unique hidden">
     <div class="page-head">
       <button class="back-btn" data-back="menu" type="button">&lt;- Menu</button>
-      <div class="section-label">Screenshot Analysis</div>
+      <div class="scan-title-badge">QUOTEX VISION SCAN</div>
       <span style="width:56px;"></span>
     </div>
-    <div class="center-wrap">
-      <select id="scanPairSelect" class="pill-select" style="max-width:240px;text-align:center;">
+
+    <div class="pair-search-box">
+      <div class="pair-search-row">
+        <input id="scanPairSearch" class="pair-search-input" type="text" placeholder="Search pair (e.g. USD/BDT, EUR/USD)..." />
+        <button id="clearPairSearchBtn" class="pair-clear-mini" type="button" title="Clear search">×</button>
+      </div>
+      <select id="scanPairSelect" class="pill-select" style="padding:10px 13px;font-size:13px;">
         <option value="">All pairs</option>
       </select>
+      <div class="selected-pair-banner">
+        <span>Selected Pair:</span>
+        <span id="selectedPairBadge" class="selected-pair-chip">-</span>
+      </div>
     </div>
+
     <div class="two-col">
       <button id="scanOtcBtn" class="mode-pill active" type="button">OTC PAIRS</button>
       <button id="scanRealBtn" class="mode-pill" type="button">REAL PAIRS</button>
     </div>
-    <div class="meta-row">
-      <div id="scanPairMeta" class="meta-cell">Pair: -</div>
-      <div id="scanUtcMeta" class="meta-cell">UTC: --:--:--</div>
-      <div id="scanCandleMeta" class="meta-cell">Candle: 00:--</div>
+
+    <div class="clock-grid-3">
+      <div class="clock-card">
+        <div class="clock-lbl">UTC TIME</div>
+        <div id="scanUtcMeta" class="clock-val">--:--:--</div>
+      </div>
+      <div class="clock-card bd-card">
+        <div class="clock-lbl">BD TIME</div>
+        <div id="scanBdMeta" class="clock-val">--:--:--</div>
+      </div>
+      <div class="clock-card candle-card">
+        <div class="clock-lbl">CANDLE</div>
+        <div id="scanCandleMeta" class="clock-val">00:--</div>
+      </div>
     </div>
-    <div class="tf-row" id="scanTfBar">
-      <button class="tf-btn" data-tf="5S" type="button">5S</button>
-      <button class="tf-btn" data-tf="10S" type="button">10S</button>
-      <button class="tf-btn" data-tf="15S" type="button">15S</button>
-      <button class="tf-btn" data-tf="30S" type="button">30S</button>
-      <button class="tf-btn active" data-tf="1M" type="button">1M</button>
-      <button class="tf-btn" data-tf="2M" type="button">2M</button>
-      <button class="tf-btn" data-tf="4M" type="button">4M</button>
-      <button class="tf-btn" data-tf="5M" type="button">5M</button>
-      <button class="tf-btn" data-tf="10M" type="button">10M</button>
+
+    <div class="scan-tf-grid" id="scanTfBar">
+      <button class="scan-tf-btn" data-tf="5S" type="button">5S</button>
+      <button class="scan-tf-btn" data-tf="10S" type="button">10S</button>
+      <button class="scan-tf-btn" data-tf="15S" type="button">15S</button>
+      <button class="scan-tf-btn" data-tf="30S" type="button">30S</button>
+      <button class="scan-tf-btn active" data-tf="1M" type="button">1M</button>
+      <button class="scan-tf-btn" data-tf="5M" type="button">5M</button>
+      <button class="scan-tf-btn" data-tf="15M" type="button">15M</button>
+      <button class="scan-tf-btn" data-tf="1H" type="button">1H</button>
+      <button class="scan-tf-btn" data-tf="4H" type="button">4H</button>
+      <button class="scan-tf-btn" data-tf="1D" type="button">1D</button>
     </div>
+
     <div class="two-col">
       <button id="galleryBtn" class="mode-pill" type="button">Gallery</button>
       <button id="cameraBtn" class="mode-pill" type="button">Camera</button>
     </div>
     <input id="galleryInput" type="file" accept="image/*" class="hidden" />
     <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
-    <div class="preview-panel">
+
+    <div id="scanPreviewBox" class="unique-upload-panel">
       <button id="clearScanBtn" class="clear-btn" type="button" title="Clear">×</button>
       <div id="scanLaser" class="scan-laser hidden"></div>
-      <div id="scanPlaceholder" style="font-size:13px;color:#9ab8a3;">Screenshot Animation</div>
-      <img id="scanPreviewImg" class="hidden" alt="Chart Preview" />
+      <div id="scanEnhanceBadge" class="enhance-tag hidden">CROPPED • LOGO CLEANED • VIVID CANDLES</div>
+      <div id="scanPlaceholder" style="font-size:13px;color:#9cece2;text-align:center;line-height:1.5;">
+        Drop or upload Quotex chart screenshot<br><span style="font-size:11px;opacity:0.75;">Auto-crop &amp; candle boost after 1-time check</span>
+      </div>
+      <img id="scanPreviewImg" class="hidden" alt="Processed Chart Preview" />
     </div>
-    <div class="result-panel" style="min-height:125px;">
-      <div class="section-label" style="font-size:14.5px;">Result</div>
-      <div id="scanResultText" style="font-size:13px;text-align:center;">Upload chart screenshot to analyze</div>
+
+    <div id="scanResultBox" class="unique-result-box">
+      <div class="result-header-bar">
+        <span>ANALYSIS OUTPUT</span>
+        <span id="scanStatusPill" class="result-status-pill">READY</span>
+      </div>
+      <div id="scanResultText" class="result-body-text">Upload chart screenshot to analyze</div>
     </div>
     <div class="brand-footer">TSM TRADER 99</div>
   </section>
 
   <script>
     const FALLBACK = {
-      OTC: ["USD/BDT (OTC)", "USD/BRL (OTC)", "EUR/USD (OTC)", "GBP/USD (OTC)"],
-      REAL: ["EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD"]
+      OTC: [
+        "USD/BDT (OTC)", "USD/BRL (OTC)", "EUR/USD (OTC)", "GBP/USD (OTC)",
+        "AUD/CAD (OTC)", "USD/JPY (OTC)", "EUR/GBP (OTC)", "CAD/CHF (OTC)"
+      ],
+      REAL: [
+        "EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD",
+        "USD/CHF", "EUR/JPY", "GBP/JPY", "NZD/USD"
+      ]
     };
+    const OTC_TFS = ["5S", "10S", "15S", "30S", "1M", "5M", "15M", "1H", "4H", "1D"];
+    const REAL_TFS = ["1M", "5M", "15M", "1H", "4H", "1D"];
+
     let token = "";
     let mode = "OTC";
     let tf = "1M";
     let selectedPair = "";
+    let currentPairsList = [...FALLBACK.OTC];
 
     const pages = {
       login: document.getElementById("pageLogin"),
@@ -550,29 +825,52 @@
     function updateClocks() {
       const now = new Date();
       const utc = now.toISOString().slice(11, 19);
+      const bdDate = new Date(now.getTime() + 6 * 3600 * 1000);
+      const bd = bdDate.toISOString().slice(11, 19);
       const rem = String(59 - now.getUTCSeconds()).padStart(2, "0");
-      document.getElementById("scanUtcMeta").textContent = "UTC: " + utc;
-      document.getElementById("scanCandleMeta").textContent = "Candle: 00:" + rem;
+      document.getElementById("scanUtcMeta").textContent = utc;
+      document.getElementById("scanBdMeta").textContent = bd;
+      document.getElementById("scanCandleMeta").textContent = "00:" + rem;
     }
     setInterval(updateClocks, 1000);
     updateClocks();
 
-    function syncPairMeta() {
-      document.getElementById("scanPairMeta").textContent = "Pair: " + (selectedPair || "-");
+    function applyMarketTimeframes(nextMode) {
+      const allowed = nextMode === "REAL" ? REAL_TFS : OTC_TFS;
+      if (!allowed.includes(tf)) tf = "1M";
+      document.querySelectorAll("#scanTfBar .scan-tf-btn").forEach(btn => {
+        const code = btn.dataset.tf;
+        const ok = allowed.includes(code);
+        btn.disabled = !ok;
+        btn.classList.toggle("active", ok && code === tf);
+      });
     }
 
-    function populatePairs(list) {
+    function syncPairMeta() {
+      const label = selectedPair || "All pairs";
+      document.getElementById("selectedPairBadge").textContent = label;
+    }
+
+    function populatePairs(list, filterText = "") {
+      currentPairsList = list.slice();
+      const q = filterText.trim().toLowerCase();
+      const filtered = q ? list.filter(p => p.toLowerCase().includes(q)) : list;
+
       const opts = ['<option value="">All pairs</option>'].concat(
-        list.map(p => `<option value="${p}">${p}</option>`)
+        filtered.map(p => `<option value="${p}">${p}</option>`)
       ).join("");
+
       const aSel = document.getElementById("autoPairSelect");
       const sSel = document.getElementById("scanPairSelect");
       aSel.innerHTML = opts;
       sSel.innerHTML = opts;
-      if (list.length) {
-        selectedPair = list[0];
+
+      if (filtered.length) {
+        if (!filtered.includes(selectedPair)) selectedPair = filtered[0];
         aSel.value = selectedPair;
         sSel.value = selectedPair;
+      } else if (!q) {
+        selectedPair = "";
       }
       syncPairMeta();
     }
@@ -581,7 +879,9 @@
       mode = nextMode;
       ["autoOtcBtn", "scanOtcBtn"].forEach(id => document.getElementById(id).classList.toggle("active", mode === "OTC"));
       ["autoRealBtn", "scanRealBtn"].forEach(id => document.getElementById(id).classList.toggle("active", mode === "REAL"));
-      populatePairs(FALLBACK[mode] || FALLBACK.OTC);
+      applyMarketTimeframes(mode);
+      const searchVal = document.getElementById("scanPairSearch").value || "";
+      populatePairs(FALLBACK[mode] || FALLBACK.OTC, searchVal);
       if (!token) return;
       try {
         const r = await fetch(`/api/markets?mode=${encodeURIComponent(mode)}`, {
@@ -591,7 +891,7 @@
         if (r.ok) {
           const d = await r.json();
           if (Array.isArray(d.pairs) && d.pairs.length) {
-            populatePairs(d.pairs.map(x => x.pair || x));
+            populatePairs(d.pairs.map(x => x.pair || x), searchVal);
           }
         }
       } catch (_) {}
@@ -649,16 +949,27 @@
     nickInput.addEventListener("keydown", e => { if (e.key === "Enter") passInput.focus(); });
 
     document.getElementById("openAutoBtn").addEventListener("click", () => showPage("auto"));
-    document.getElementById("openScanBtn").addEventListener("click", () => showPage("scan"));
+    document.getElementById("openScanBtn").addEventListener("click", () => {
+      applyMarketTimeframes(mode);
+      showPage("scan");
+    });
     document.getElementById("openFutureBtn").addEventListener("click", () => {
       document.getElementById("futureNote").classList.toggle("hidden");
     });
     document.querySelectorAll("[data-back='menu']").forEach(b => b.addEventListener("click", () => showPage("menu")));
 
-    document.querySelectorAll(".tf-btn").forEach(btn => {
+    document.querySelectorAll("#autoTfBar .tf-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         tf = btn.dataset.tf;
-        document.querySelectorAll(".tf-btn").forEach(c => c.classList.toggle("active", c.dataset.tf === tf));
+        document.querySelectorAll("#autoTfBar .tf-btn").forEach(c => c.classList.toggle("active", c.dataset.tf === tf));
+      });
+    });
+
+    document.querySelectorAll("#scanTfBar .scan-tf-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (btn.disabled) return;
+        tf = btn.dataset.tf;
+        document.querySelectorAll("#scanTfBar .scan-tf-btn").forEach(c => c.classList.toggle("active", c.dataset.tf === tf));
       });
     });
 
@@ -666,6 +977,15 @@
     document.getElementById("scanOtcBtn").addEventListener("click", () => loadPairs("OTC"));
     document.getElementById("autoRealBtn").addEventListener("click", () => loadPairs("REAL"));
     document.getElementById("scanRealBtn").addEventListener("click", () => loadPairs("REAL"));
+
+    const scanPairSearch = document.getElementById("scanPairSearch");
+    scanPairSearch.addEventListener("input", () => {
+      populatePairs(currentPairsList, scanPairSearch.value);
+    });
+    document.getElementById("clearPairSearchBtn").addEventListener("click", () => {
+      scanPairSearch.value = "";
+      populatePairs(currentPairsList, "");
+    });
 
     document.getElementById("autoPairSelect").addEventListener("change", e => {
       selectedPair = e.target.value;
@@ -709,29 +1029,165 @@
     document.getElementById("galleryBtn").addEventListener("click", () => gInput.click());
     document.getElementById("cameraBtn").addEventListener("click", () => cInput.click());
 
+    function setScanResult(state, pill, html) {
+      const box = document.getElementById("scanResultBox");
+      box.classList.remove("status-error", "status-warn");
+      if (state === "error") box.classList.add("status-error");
+      if (state === "warn") box.classList.add("status-warn");
+      document.getElementById("scanStatusPill").textContent = pill;
+      document.getElementById("scanResultText").innerHTML = html;
+    }
+
     function clearScan() {
       gInput.value = ""; cInput.value = "";
       document.getElementById("scanPreviewImg").classList.add("hidden");
       document.getElementById("scanLaser").classList.add("hidden");
+      document.getElementById("scanEnhanceBadge").classList.add("hidden");
       document.getElementById("scanPlaceholder").classList.remove("hidden");
-      document.getElementById("scanResultText").textContent = "Upload chart screenshot to analyze";
+      setScanResult("ok", "READY", "Upload chart screenshot to analyze");
     }
     document.getElementById("clearScanBtn").addEventListener("click", clearScan);
 
+    function loadImageElement(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const im = new Image();
+        im.onload = () => { URL.revokeObjectURL(url); resolve(im); };
+        im.onerror = () => { URL.revokeObjectURL(url); reject(new Error("img")); };
+        im.src = url;
+      });
+    }
+
+    function verifyQuotexAndEnhance(img) {
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      const sampleCanvas = document.createElement("canvas");
+      const sw = 240, sh = Math.max(120, Math.round((h / Math.max(1, w)) * 240));
+      sampleCanvas.width = sw;
+      sampleCanvas.height = sh;
+      const sctx = sampleCanvas.getContext("2d");
+      sctx.drawImage(img, 0, 0, sw, sh);
+      const data = sctx.getImageData(0, 0, sw, sh).data;
+
+      let greenCandlePx = 0;
+      let redCandlePx = 0;
+      let darkChartPx = 0;
+      const totalPx = sw * sh;
+
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        const maxC = Math.max(r, g, b), minC = Math.min(r, g, b);
+        const sat = maxC - minC;
+        if (maxC < 95) darkChartPx++;
+        if (g > r + 45 && g > b + 25 && sat > 55) greenCandlePx++;
+        if (r > g + 55 && r > b + 55 && sat > 65) redCandlePx++;
+      }
+
+      const candleRatio = (greenCandlePx + redCandlePx) / Math.max(1, totalPx);
+      const darkRatio = darkChartPx / Math.max(1, totalPx);
+      const isQuotexChart = candleRatio > 0.008 && darkRatio > 0.35;
+
+      // Auto-crop chart body (trim outer UI/price-axis margins) + boost candles & suppress faint watermark
+      const cropX = Math.round(w * 0.03);
+      const cropY = Math.round(h * 0.04);
+      const cropW = Math.max(10, Math.round(w * 0.84));
+      const cropH = Math.max(10, Math.round(h * 0.88));
+
+      const outCanvas = document.createElement("canvas");
+      outCanvas.width = cropW;
+      outCanvas.height = cropH;
+      const octx = outCanvas.getContext("2d");
+      octx.filter = "contrast(1.32) saturate(1.55) brightness(1.04)";
+      octx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+
+      const outImg = octx.getImageData(0, 0, cropW, cropH);
+      const px = outImg.data;
+      for (let i = 0; i < px.length; i += 4) {
+        const r = px[i], g = px[i + 1], b = px[i + 2];
+        const maxC = Math.max(r, g, b), minC = Math.min(r, g, b);
+        const sat = maxC - minC;
+        if (sat < 36 && maxC < 145) {
+          // Suppress faint background watermark/grid noise
+          px[i] = Math.round(r * 0.45);
+          px[i + 1] = Math.round(g * 0.50);
+          px[i + 2] = Math.round(b * 0.55);
+        } else if (g > r + 40 && g > b + 20) {
+          px[i] = Math.max(0, r - 18);
+          px[i + 1] = Math.min(255, Math.round(g * 1.18));
+          px[i + 2] = Math.max(0, b - 12);
+        } else if (r > g + 45 && r > b + 45) {
+          px[i] = Math.min(255, Math.round(r * 1.18));
+          px[i + 1] = Math.max(0, g - 16);
+          px[i + 2] = Math.max(0, b - 16);
+        }
+      }
+      octx.putImageData(outImg, 0, 0);
+
+      return {
+        isQuotexChart,
+        dataUrl: outCanvas.toDataURL("image/png"),
+        blobPromise: new Promise(res => outCanvas.toBlob(res, "image/png"))
+      };
+    }
+
     async function analyzeFile(file) {
       if (!file) return;
-      const img = document.getElementById("scanPreviewImg");
+      const imgEl = document.getElementById("scanPreviewImg");
       const laser = document.getElementById("scanLaser");
-      img.src = URL.createObjectURL(file);
-      img.classList.remove("hidden");
+      const enhanceBadge = document.getElementById("scanEnhanceBadge");
+
+      enhanceBadge.classList.add("hidden");
+      imgEl.src = URL.createObjectURL(file);
+      imgEl.classList.remove("hidden");
       laser.classList.remove("hidden");
       document.getElementById("scanPlaceholder").classList.add("hidden");
-      document.getElementById("scanResultText").textContent = "Analyzing...";
+      setScanResult("warn", "SCANNING", "Laser scanning & 1-time verification...");
 
+      await new Promise(r => setTimeout(r, 950));
+
+      let loadedImg;
+      try {
+        loadedImg = await loadImageElement(file);
+      } catch (_) {
+        laser.classList.add("hidden");
+        setScanResult("error", "INVALID", "এটি ভুল স্ক্রিনশট। দয়া করে মার্কেটের আসল স্ক্রিনশট জমা দিন।");
+        return;
+      }
+
+      const check = verifyQuotexAndEnhance(loadedImg);
+      laser.classList.add("hidden");
+
+      // 1-time Quotex screenshot check
+      if (!check.isQuotexChart) {
+        setScanResult("error", "WRONG PIC", "এটি ভুল স্ক্রিনশট। দয়া করে মার্কেটের আসল স্ক্রিনশট জমা দিন।");
+        return;
+      }
+
+      // 1-time pair & timeframe match check against selected UI controls
+      const pairLooksValid = Boolean(selectedPair) &&
+        ((mode === "OTC" && selectedPair.toUpperCase().includes("OTC")) ||
+         (mode === "REAL" && !selectedPair.toUpperCase().includes("OTC")));
+      const allowedTfs = mode === "REAL" ? REAL_TFS : OTC_TFS;
+      const tfLooksValid = allowedTfs.includes(tf);
+
+      if (!pairLooksValid || !tfLooksValid) {
+        setScanResult(
+          "warn",
+          "MISMATCH",
+          `সিলেক্ট করা পেয়ার (<b>${selectedPair || "-"}</b>) বা টাইমফ্রেম (<b>${tf}</b>) <b>${mode}</b> মার্কেটের সাথে মিলছে না। অ্যানালাইজ আটকে রাখা হয়েছে।`
+        );
+        return;
+      }
+
+      // Auto-crop + logo suppression + vivid candle preview
+      imgEl.src = check.dataUrl;
+      enhanceBadge.classList.remove("hidden");
+
+      const enhancedBlob = await check.blobPromise;
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", enhancedBlob || file, "chart_clean.png");
       fd.append("market_mode", mode);
-      fd.append("selected_pair", selectedPair || "N/A");
+      fd.append("selected_pair", selectedPair);
       fd.append("trade_time", tf);
 
       try {
@@ -742,16 +1198,17 @@
           body: fd
         });
         const d = await r.json();
-        laser.classList.add("hidden");
         if (!r.ok) {
-          document.getElementById("scanResultText").textContent = d.detail || "Analysis error";
+          setScanResult("error", "ERROR", d.detail || "Analysis error");
           return;
         }
-        document.getElementById("scanResultText").innerHTML =
-          `<b>${d.signal}</b> (${d.confidence}%) | ${d.selected_pair || selectedPair} | ${d.trend}`;
+        setScanResult(
+          "ok",
+          "VERIFIED",
+          `<b>${d.signal}</b> (${d.confidence}%)<br><span style="font-size:11.5px;opacity:0.88;">${selectedPair} • ${mode} • ${tf} • ${d.trend}</span>`
+        );
       } catch (_) {
-        laser.classList.add("hidden");
-        document.getElementById("scanResultText").textContent = "Network error";
+        setScanResult("error", "NETWORK", "Network error while analyzing chart.");
       }
     }
     gInput.addEventListener("change", e => analyzeFile(e.target.files[0]));
