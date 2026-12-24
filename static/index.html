@@ -313,35 +313,13 @@
     @keyframes spinCW { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     @keyframes spinCCW { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
 
-    .meta-row {
-      display: grid; grid-template-columns: 1fr 1fr 1fr;
-      border: 1.5px solid var(--border); border-radius: 10px; overflow: hidden; font-size: 11.5px;
-      background: rgba(6, 12, 9, 0.85);
-    }
-    .meta-cell { padding: 8px 6px; border-right: 1px solid rgba(57, 255, 20, 0.2); text-align: center; }
-    .meta-cell:last-child { border-right: none; }
-
-    .preview-panel {
-      border: 1.5px solid var(--border); border-radius: 14px;
-      min-height: 180px; position: relative;
-      background: rgba(6, 12, 9, 0.92);
-      display: flex; align-items: center; justify-content: center;
-      padding: 10px; overflow: hidden;
-    }
     .clear-btn {
-      position: absolute; top: 8px; right: 8px; z-index: 4;
+      position: absolute; top: 8px; right: 8px; z-index: 5;
       width: 28px; height: 28px; border-radius: 50%;
       border: 1.5px solid var(--danger); background: rgba(35, 10, 12, 0.92);
       color: #ff9c9c; font-size: 15px; font-weight: 700; cursor: pointer;
     }
-    .scan-laser {
-      position: absolute; left: 0; right: 0; height: 20px;
-      background: linear-gradient(to bottom, transparent, rgba(57, 255, 20, 0.45), transparent);
-      border-top: 1.5px solid var(--neon);
-      animation: laserMove 1.15s linear infinite; pointer-events: none; z-index: 3;
-    }
-    @keyframes laserMove { 0% { top: -20px; } 100% { top: 100%; } }
-    .preview-panel img { max-width: 100%; max-height: 205px; border-radius: 8px; display: block; }
+    @keyframes laserMove { 0% { top: -24px; } 100% { top: 100%; } }
 
     /* Updated Screenshot Analysis Unique Styles */
     .scan-frame-unique {
@@ -415,7 +393,7 @@
       gap: 8px;
     }
     .clock-card {
-      padding: 9px 6px;
+      padding: 9px 5px;
       border-radius: 12px;
       border: 1.5px solid rgba(57, 255, 20, 0.32);
       background: linear-gradient(180deg, rgba(14, 29, 20, 0.9), rgba(6, 12, 9, 0.96));
@@ -435,12 +413,13 @@
     }
     .clock-val {
       font-family: 'Orbitron', 'Share Tech Mono', sans-serif;
-      font-size: 12px;
+      font-size: 10.5px;
       font-weight: 700;
       color: var(--neon-soft);
+      white-space: nowrap;
     }
     .bd-card .clock-val { color: var(--cyan); }
-    .candle-card .clock-val { color: #ffd166; }
+    .candle-card .clock-val { color: #ffd166; font-size: 12px; }
 
     .scan-tf-grid {
       display: grid;
@@ -476,7 +455,9 @@
 
     .unique-upload-panel {
       position: relative;
+      height: 215px;
       min-height: 215px;
+      max-height: 215px;
       border-radius: 18px;
       border: 1.5px solid rgba(44, 245, 216, 0.52);
       background:
@@ -486,7 +467,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 12px;
+      padding: 10px;
       overflow: hidden;
     }
     .unique-upload-panel::before {
@@ -496,6 +477,15 @@
       border: 1px dashed rgba(44, 245, 216, 0.32);
       border-radius: 13px;
       pointer-events: none;
+    }
+    .unique-upload-panel img {
+      width: 100%;
+      height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 10px;
+      display: block;
     }
     .scan-laser-dual {
       position: absolute;
@@ -517,7 +507,7 @@
       z-index: 4;
       padding: 4px 9px;
       border-radius: 8px;
-      font-size: 10.5px;
+      font-size: 10px;
       background: rgba(5, 15, 18, 0.88);
       border: 1px solid rgba(57, 255, 20, 0.55);
       color: var(--neon-soft);
@@ -734,8 +724,8 @@
         <div id="scanUtcMeta" class="clock-val">--:--:--</div>
       </div>
       <div class="clock-card bd-card">
-        <div class="clock-lbl">BD TIME</div>
-        <div id="scanBdMeta" class="clock-val">--:--:--</div>
+        <div class="clock-lbl">BD TIME (12H)</div>
+        <div id="scanBdMeta" class="clock-val">--:--:-- AM</div>
       </div>
       <div class="clock-card candle-card">
         <div class="clock-lbl">CANDLE</div>
@@ -765,7 +755,7 @@
 
     <div id="scanPreviewBox" class="unique-upload-panel">
       <button id="clearScanBtn" class="clear-btn" type="button" title="Clear">×</button>
-      <div id="scanLaser" class="scan-laser hidden"></div>
+      <div id="scanLaser" class="scan-laser-dual hidden"></div>
       <div id="scanEnhanceBadge" class="enhance-tag hidden">CROPPED • LOGO CLEANED • VIVID CANDLES</div>
       <div id="scanPlaceholder" style="font-size:13px;color:#9cece2;text-align:center;line-height:1.5;">
         Drop or upload Quotex chart screenshot<br><span style="font-size:11px;opacity:0.75;">Auto-crop &amp; candle boost after 1-time check</span>
@@ -822,14 +812,23 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
+    function formatBd12h(now) {
+      const bdDate = new Date(now.getTime() + 6 * 3600 * 1000);
+      let h = bdDate.getUTCHours();
+      const m = String(bdDate.getUTCMinutes()).padStart(2, "0");
+      const s = String(bdDate.getUTCSeconds()).padStart(2, "0");
+      const period = h >= 12 ? "PM" : "AM";
+      h = h % 12;
+      if (h === 0) h = 12;
+      return `${String(h).padStart(2, "0")}:${m}:${s} ${period}`;
+    }
+
     function updateClocks() {
       const now = new Date();
       const utc = now.toISOString().slice(11, 19);
-      const bdDate = new Date(now.getTime() + 6 * 3600 * 1000);
-      const bd = bdDate.toISOString().slice(11, 19);
       const rem = String(59 - now.getUTCSeconds()).padStart(2, "0");
       document.getElementById("scanUtcMeta").textContent = utc;
-      document.getElementById("scanBdMeta").textContent = bd;
+      document.getElementById("scanBdMeta").textContent = formatBd12h(now);
       document.getElementById("scanCandleMeta").textContent = "00:" + rem;
     }
     setInterval(updateClocks, 1000);
@@ -1087,11 +1086,11 @@
       const darkRatio = darkChartPx / Math.max(1, totalPx);
       const isQuotexChart = candleRatio > 0.008 && darkRatio > 0.35;
 
-      // Auto-crop chart body (trim outer UI/price-axis margins) + boost candles & suppress faint watermark
+      // Auto-crop chart body (trim top UI/banner, outer margins & axis) + boost candles & suppress faint watermark
       const cropX = Math.round(w * 0.03);
-      const cropY = Math.round(h * 0.04);
+      const cropY = Math.round(h * 0.22);
       const cropW = Math.max(10, Math.round(w * 0.84));
-      const cropH = Math.max(10, Math.round(h * 0.88));
+      const cropH = Math.max(10, Math.round(h * 0.64));
 
       const outCanvas = document.createElement("canvas");
       outCanvas.width = cropW;
@@ -1107,7 +1106,6 @@
         const maxC = Math.max(r, g, b), minC = Math.min(r, g, b);
         const sat = maxC - minC;
         if (sat < 36 && maxC < 145) {
-          // Suppress faint background watermark/grid noise
           px[i] = Math.round(r * 0.45);
           px[i + 1] = Math.round(g * 0.50);
           px[i + 2] = Math.round(b * 0.55);
@@ -1157,13 +1155,11 @@
       const check = verifyQuotexAndEnhance(loadedImg);
       laser.classList.add("hidden");
 
-      // 1-time Quotex screenshot check
       if (!check.isQuotexChart) {
         setScanResult("error", "WRONG PIC", "এটি ভুল স্ক্রিনশট। দয়া করে মার্কেটের আসল স্ক্রিনশট জমা দিন।");
         return;
       }
 
-      // 1-time pair & timeframe match check against selected UI controls
       const pairLooksValid = Boolean(selectedPair) &&
         ((mode === "OTC" && selectedPair.toUpperCase().includes("OTC")) ||
          (mode === "REAL" && !selectedPair.toUpperCase().includes("OTC")));
@@ -1179,7 +1175,6 @@
         return;
       }
 
-      // Auto-crop + logo suppression + vivid candle preview
       imgEl.src = check.dataUrl;
       enhanceBadge.classList.remove("hidden");
 
