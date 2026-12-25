@@ -79,9 +79,28 @@ bridge_js = f"""
   const MARKET_TF_MAP = {{ OTC: OTC_ALLOWED_TFS, REAL: REAL_ALLOWED_TFS }};
   const LIVE_REAL_API = {json.dumps(os.getenv("LIVE_MARKET_API_URL", "").strip())};
   const OTC_SOURCE_VERIFIED = {json.dumps(os.getenv("OTC_DATA_SOURCE_READY", "true").lower() in ("1", "true", "yes"))};
+  const AUTH_TTL_MS = 12 * 60 * 60 * 1000;
+  let authIssuedAt = 0;
+
+  function timingSafeEqual(a, b) {{
+    const s1 = String(a ?? "");
+    const s2 = String(b ?? "");
+    const len = Math.max(s1.length, s2.length);
+    let diff = s1.length === s2.length ? 0 : 1;
+    for (let i = 0; i < len; i++) {{
+      diff |= (s1.charCodeAt(i) || 0) ^ (s2.charCodeAt(i) || 0);
+    }}
+    return diff === 0;
+  }}
+
+  function isSessionValid(reqKey) {{
+    if (!reqKey || !timingSafeEqual(reqKey, APP_PW)) return false;
+    if (!authIssuedAt) return false;
+    return (Date.now() - authIssuedAt) <= AUTH_TTL_MS;
+  }}
 
   function normalizePairName(raw) {{
-    return String(raw || "").trim().replace(/\s+/g, " ").toUpperCase();
+    return String(raw || "").trim().replace(/\\s+/g, " ").toUpperCase();
   }}
 
   function isPairSupportedForMode(mode, pair) {{
@@ -209,19 +228,31 @@ bridge_js = f"""
     }});
   }}
 
+  window.__TSM_PHASE7_READY__ = {{
+    version: 'phase7-hardened',
+    otcPairs: OTC_PAIRS.length,
+    realPairs: REAL_PAIRS.length,
+    ttlMs: AUTH_TTL_MS
+  }};
+
   const origFetch = window.fetch.bind(window);
   window.fetch = async function(url, opts = {{}}) {{
     const u = String(url || '');
     if (u.includes('/api/auth')) {{
       let body = {{}};
       try {{ body = JSON.parse(opts.body || '{{}}'); }} catch (_) {{}}
-      const ok = String(body.password || '') === APP_PW;
+      const ok = timingSafeEqual(body.password, APP_PW);
+      if (ok) authIssuedAt = Date.now();
       return new Response(
-        JSON.stringify(ok ? {{ ok: true, token: APP_PW }} : {{ ok: false, detail: 'Incorrect password' }}),
+        JSON.stringify(ok ? {{ ok: true, token: APP_PW, expires_in_ms: AUTH_TTL_MS }} : {{ ok: false, detail: 'Incorrect password' }}),
         {{ status: ok ? 200 : 401, headers: {{ 'Content-Type': 'application/json' }} }}
       );
     }}
     if (u.includes('/api/markets')) {{
+      const reqKey = (opts && opts.headers && (opts.headers['X-Access-Key'] || opts.headers['x-access-key'])) || '';
+      if (!isSessionValid(reqKey)) {{
+        return new Response(JSON.stringify({{ detail: 'Unauthorized or expired session' }}), {{ status: 401, headers: {{ 'Content-Type': 'application/json' }} }}));
+      }}
       const m = u.includes('mode=REAL') ? 'REAL' : 'OTC';
       return new Response(
         JSON.stringify({{
@@ -235,8 +266,8 @@ bridge_js = f"""
     }}
     if (u.includes('/api/analyze')) {{
       const reqKey = (opts && opts.headers && (opts.headers['X-Access-Key'] || opts.headers['x-access-key'])) || '';
-      if (!reqKey || String(reqKey) !== APP_PW) {{
-        return new Response(JSON.stringify({{ detail: 'Unauthorized access key' }}), {{ status: 401, headers: {{ 'Content-Type': 'application/json' }} }}));
+      if (!isSessionValid(reqKey)) {{
+        return new Response(JSON.stringify({{ detail: 'Unauthorized or expired access key' }}), {{ status: 401, headers: {{ 'Content-Type': 'application/json' }} }}));
       }}
       const fd = opts.body;
       const mode = String((fd && fd.get && fd.get('market_mode')) || 'OTC').toUpperCase();
@@ -276,8 +307,10 @@ bridge_js = f"""
 
       let liveSyncStatus = mode === 'OTC' ? 'OTC-VERIFIED' : 'LOCAL-FALLBACK';
       if (mode === 'REAL' && LIVE_REAL_API) {{
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 5000);
         try {{
-          const probe = await origFetch(`${{LIVE_REAL_API}}?pair=${{encodeURIComponent(pair)}}&tf=${{encodeURIComponent(tf)}}`, {{ cache: 'no-store' }});
+          const probe = await origFetch(`${{LIVE_REAL_API}}?pair=${{encodeURIComponent(pair)}}&tf=${{encodeURIComponent(tf)}}`, {{ cache: 'no-store', signal: ctrl.signal }});
           if (!probe.ok) {{
             return new Response(
               JSON.stringify({{ detail: 'NO TRADE — Live REAL market API check failed' }}),
@@ -290,6 +323,8 @@ bridge_js = f"""
             JSON.stringify({{ detail: 'NO TRADE — Live REAL market API unreachable' }}),
             {{ status: 502, headers: {{ 'Content-Type': 'application/json' }} }}
           );
+        }} finally {{
+          clearTimeout(timer);
         }}
       }}
 
