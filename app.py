@@ -22,10 +22,14 @@ except Exception:
 OTC_PAIRS = [
     "USD/BDT (OTC)", "USD/BRL (OTC)", "EUR/USD (OTC)", "GBP/USD (OTC)",
     "AUD/CAD (OTC)", "USD/JPY (OTC)", "EUR/GBP (OTC)", "CAD/CHF (OTC)",
+    "AUD/USD (OTC)", "NZD/USD (OTC)", "USD/CHF (OTC)", "EUR/JPY (OTC)",
+    "GBP/JPY (OTC)", "CHF/JPY (OTC)", "USD/CAD (OTC)", "EUR/AUD (OTC)",
 ]
 REAL_PAIRS = [
     "EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD",
     "USD/CHF", "EUR/JPY", "GBP/JPY", "NZD/USD",
+    "USD/CAD", "EUR/GBP", "AUD/CAD", "CAD/CHF",
+    "EUR/AUD", "GBP/CAD", "CHF/JPY", "AUD/JPY",
 ]
 
 
@@ -72,8 +76,26 @@ bridge_js = f"""
   const REAL_PAIRS = {json.dumps(REAL_PAIRS)};
   const REAL_ALLOWED_TFS = ["1M", "5M", "15M", "1H", "4H", "1D"];
   const OTC_ALLOWED_TFS = ["5S", "10S", "15S", "30S", "1M", "5M", "15M", "1H", "4H", "1D"];
+  const MARKET_TF_MAP = {{ OTC: OTC_ALLOWED_TFS, REAL: REAL_ALLOWED_TFS }};
   const LIVE_REAL_API = {json.dumps(os.getenv("LIVE_MARKET_API_URL", "").strip())};
   const OTC_SOURCE_VERIFIED = {json.dumps(os.getenv("OTC_DATA_SOURCE_READY", "true").lower() in ("1", "true", "yes"))};
+
+  function normalizePairName(raw) {{
+    return String(raw || "").trim().replace(/\s+/g, " ").toUpperCase();
+  }}
+
+  function isPairSupportedForMode(mode, pair) {{
+    const norm = normalizePairName(pair);
+    if (!norm) return false;
+    const isOtcTagged = norm.includes("(OTC)") || norm.endsWith(" OTC");
+    if (mode === "OTC") {{
+      return isOtcTagged && OTC_PAIRS.some(p => normalizePairName(p) === norm);
+    }}
+    if (mode === "REAL") {{
+      return !isOtcTagged && REAL_PAIRS.some(p => normalizePairName(p) === norm);
+    }}
+    return false;
+  }}
 
   function calcEma(series, period) {{
     if (!series.length) return 0;
@@ -202,7 +224,12 @@ bridge_js = f"""
     if (u.includes('/api/markets')) {{
       const m = u.includes('mode=REAL') ? 'REAL' : 'OTC';
       return new Response(
-        JSON.stringify({{ pairs: m === 'REAL' ? REAL_PAIRS : OTC_PAIRS }}),
+        JSON.stringify({{
+          mode: m,
+          pairs: m === 'REAL' ? REAL_PAIRS : OTC_PAIRS,
+          allowed_timeframes: MARKET_TF_MAP[m],
+          source_status: m === 'OTC' ? (OTC_SOURCE_VERIFIED ? 'OTC-READY' : 'OTC-LOCKED') : (LIVE_REAL_API ? 'LIVE-API' : 'LOCAL-FALLBACK')
+        }}),
         {{ status: 200, headers: {{ 'Content-Type': 'application/json' }} }}
       );
     }}
@@ -217,9 +244,14 @@ bridge_js = f"""
       const tf = String((fd && fd.get && fd.get('trade_time')) || '1M').toUpperCase();
       const file = fd && fd.get && fd.get('file');
 
-      const validPair = mode === 'OTC'
-        ? (pair.toUpperCase().includes('OTC') && OTC_PAIRS.includes(pair))
-        : (!pair.toUpperCase().includes('OTC') && REAL_PAIRS.includes(pair));
+      if (mode !== 'OTC' && mode !== 'REAL') {{
+        return new Response(
+          JSON.stringify({{ detail: `NO TRADE — Unsupported market mode (${{mode}})` }}),
+          {{ status: 400, headers: {{ 'Content-Type': 'application/json' }} }}
+        );
+      }}
+
+      const validPair = isPairSupportedForMode(mode, pair);
       if (!validPair) {{
         return new Response(
           JSON.stringify({{ detail: `NO TRADE — Pair/Mode mismatch (${{pair || '-'}} vs ${{mode}})` }}),
@@ -227,7 +259,7 @@ bridge_js = f"""
         );
       }}
 
-      const allowedTfs = mode === 'REAL' ? REAL_ALLOWED_TFS : OTC_ALLOWED_TFS;
+      const allowedTfs = MARKET_TF_MAP[mode] || REAL_ALLOWED_TFS;
       if (!allowedTfs.includes(tf)) {{
         return new Response(
           JSON.stringify({{ detail: `NO TRADE — Timeframe ${{tf}} not valid for ${{mode}}` }}),
@@ -316,6 +348,13 @@ bridge_js = f"""
           next_bias: ai.nextBias,
           filter_reason: ai.filterReason,
           indicators: ai.indicators,
+          market_validation: {{
+            mode,
+            pair,
+            timeframe: tf,
+            source_status: liveSyncStatus,
+            supported_count: mode === 'OTC' ? OTC_PAIRS.length : REAL_PAIRS.length
+          }},
           trend: `${{trend}} (${{pair}} • ${{mode}} • ${{tf}} • ${{liveSyncStatus}} • Bias:${{ai.nextBias}})`
         }}),
         {{ status: 200, headers: {{ 'Content-Type': 'application/json' }} }}
