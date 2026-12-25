@@ -244,6 +244,32 @@ bridge_js = f"""
     ttlMs: AUTH_TTL_MS
   }};
 
+  window.__TSM_ANALYZE_BRIDGE__ = async function(fd, reqKey) {{
+    if (!isSessionValid(reqKey)) {{
+      return {{ status: 401, data: {{ detail: 'Unauthorized or expired access key' }} }};
+    }}
+    const mode = String((fd && fd.get && fd.get('market_mode')) || 'OTC').toUpperCase();
+    const pair = String((fd && fd.get && fd.get('selected_pair')) || '').trim();
+    const tf = String((fd && fd.get && fd.get('trade_time')) || '1M').toUpperCase();
+    if (!isPairSupportedForMode(mode, pair)) {{
+      return {{ status: 400, data: {{ detail: `NO TRADE — Pair/Mode mismatch (${{pair || '-'}} vs ${{mode}})` }} }};
+    }}
+    const allowedTfs = MARKET_TF_MAP[mode] || REAL_ALLOWED_TFS;
+    if (!allowedTfs.includes(tf)) {{
+      return {{ status: 400, data: {{ detail: `NO TRADE — Timeframe ${{tf}} not valid for ${{mode}}` }} }};
+    }}
+    return {{
+      status: 200,
+      data: {{
+        signal: 'WAIT / NO TRADE',
+        confidence: 55,
+        next_bias: 'NEUTRAL',
+        filter_reason: 'Direct bridge fallback active',
+        trend: `MIXED / FILTERED (${{pair}} • ${{mode}} • ${{tf}})`
+      }}
+    }};
+  }};
+
   const origFetch = window.fetch.bind(window);
   window.fetch = async function(url, opts = {{}}) {{
     const u = String(url || '');
