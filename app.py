@@ -75,6 +75,111 @@ bridge_js = f"""
   const LIVE_REAL_API = {json.dumps(os.getenv("LIVE_MARKET_API_URL", "").strip())};
   const OTC_SOURCE_VERIFIED = {json.dumps(os.getenv("OTC_DATA_SOURCE_READY", "true").lower() in ("1", "true", "yes"))};
 
+  function calcEma(series, period) {{
+    if (!series.length) return 0;
+    const k = 2 / (period + 1);
+    let ema = series[0];
+    for (let i = 1; i < series.length; i++) {{
+      ema = series[i] * k + ema * (1 - k);
+    }}
+    return ema;
+  }}
+
+  function calcRsi(series, period = 14) {{
+    if (series.length < 2) return 50;
+    let gains = 0, losses = 0;
+    const start = Math.max(1, series.length - period);
+    for (let i = start; i < series.length; i++) {{
+      const diff = series[i] - series[i - 1];
+      if (diff > 0) gains += diff;
+      else losses += Math.abs(diff);
+    }}
+    if (losses === 0) return gains > 0 ? 75 : 50;
+    const rs = (gains / period) / (losses / period);
+    return 100 - (100 / (1 + rs));
+  }}
+
+  function evaluatePhase3Ai(series, bullPx, bearPx, minY, maxY) {{
+    const closes = series.length ? series : [100];
+    const last = closes[closes.length - 1];
+    const ema9 = calcEma(closes, Math.min(9, closes.length));
+    const ema21 = calcEma(closes, Math.min(21, closes.length));
+    const ema50 = calcEma(closes, Math.min(50, closes.length));
+    const rsi = calcRsi(closes, 14);
+
+    const ema12 = calcEma(closes, Math.min(12, closes.length));
+    const ema26 = calcEma(closes, Math.min(26, closes.length));
+    const macdLine = ema12 - ema26;
+    const signalLine = calcEma(closes.slice(-Math.min(9, closes.length)), Math.min(9, closes.length)) - ema50;
+    const macdHist = macdLine - signalLine * 0.05;
+
+    const mean = closes.reduce((a, b) => a + b, 0) / closes.length;
+    const variance = closes.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / closes.length;
+    const std = Math.sqrt(variance);
+    const upperBb = mean + 2 * std;
+    const lowerBb = mean - 2 * std;
+
+    const support = Math.min(...closes);
+    const resistance = Math.max(...closes);
+    const span = Math.max(1e-6, resistance - support);
+    const nearSupport = (last - support) / span < 0.18;
+    const nearResistance = (resistance - last) / span < 0.18;
+
+    let bullScore = 0, bearScore = 0, checks = 0;
+    if (ema9 >= ema21 && ema21 >= ema50) {{ bullScore++; checks++; }}
+    else if (ema9 <= ema21 && ema21 <= ema50) {{ bearScore++; checks++; }}
+
+    if (rsi < 35 || (rsi > 52 && rsi < 70)) {{ bullScore++; checks++; }}
+    else if (rsi > 65 || (rsi < 48 && rsi > 30)) {{ bearScore++; checks++; }}
+
+    if (macdHist > 0) {{ bullScore++; checks++; }}
+    else if (macdHist < 0) {{ bearScore++; checks++; }}
+
+    if (last <= lowerBb * 1.01 || (last > mean && last < upperBb)) {{ bullScore++; checks++; }}
+    else if (last >= upperBb * 0.99 || (last < mean && last > lowerBb)) {{ bearScore++; checks++; }}
+
+    if (nearSupport && bullPx >= bearPx) {{ bullScore++; checks++; }}
+    else if (nearResistance && bearPx >= bullPx) {{ bearScore++; checks++; }}
+
+    const ratioDiff = (bullPx - bearPx) / Math.max(1, bullPx + bearPx);
+    const nextBias = (bullScore - bearScore + ratioDiff * 4) > 0.65
+      ? 'UP'
+      : (bearScore - bullScore - ratioDiff * 4) > 0.65
+      ? 'DOWN'
+      : 'NEUTRAL';
+
+    const alignment = Math.max(bullScore, bearScore);
+    const chopPenalty = (maxY - minY) < 16 ? 12 : 0;
+    let calibratedConf = 50 + alignment * 6.4 + Math.min(8, Math.abs(ratioDiff) * 20) - chopPenalty;
+    calibratedConf = Math.max(45, Math.min(86, Math.round(calibratedConf * 10) / 10));
+
+    let signal = 'WAIT / NO TRADE';
+    let filterReason = 'Indicator confluence below threshold';
+    if (nextBias === 'UP' && alignment >= 3 && !(nearResistance && rsi > 70) && calibratedConf >= 62) {{
+      signal = 'BUY (CALL)';
+      filterReason = `Confluence ${{alignment}}/5 • RSI ${{rsi.toFixed(1)}} • Bias UP`;
+    }} else if (nextBias === 'DOWN' && alignment >= 3 && !(nearSupport && rsi < 30) && calibratedConf >= 62) {{
+      signal = 'SELL (PUT)';
+      filterReason = `Confluence ${{alignment}}/5 • RSI ${{rsi.toFixed(1)}} • Bias DOWN`;
+    }}
+
+    return {{
+      signal,
+      confidence: calibratedConf,
+      nextBias,
+      filterReason,
+      indicators: {{
+        ema9: Number(ema9.toFixed(2)),
+        ema21: Number(ema21.toFixed(2)),
+        ema50: Number(ema50.toFixed(2)),
+        rsi: Number(rsi.toFixed(1)),
+        macdHist: Number(macdHist.toFixed(3)),
+        bb: [Number(lowerBb.toFixed(2)), Number(mean.toFixed(2)), Number(upperBb.toFixed(2))],
+        sr: [Number(support.toFixed(2)), Number(resistance.toFixed(2))],
+      }}
+    }};
+  }}
+
   if (LOGO_URI) {{
     document.querySelectorAll('.logo-circle img').forEach(img => {{
       img.src = LOGO_URI;
@@ -157,6 +262,7 @@ bridge_js = f"""
       }}
 
       let bull = 0, bear = 0, darkPx = 0, minX = 160, maxX = 0, minY = 100, maxY = 0;
+      const closeSeries = [];
       if (file && file.arrayBuffer) {{
         const bmp = await createImageBitmap(file).catch(() => null);
         if (!bmp || bmp.width < 120 || bmp.height < 80) {{
@@ -170,18 +276,25 @@ bridge_js = f"""
         const ctx = c.getContext('2d');
         ctx.drawImage(bmp, 0, 0, 160, 100);
         const d = ctx.getImageData(0, 0, 160, 100).data;
-        for (let y = 0; y < 100; y++) {{
-          for (let x = 0; x < 160; x++) {{
+        for (let x = 0; x < 160; x++) {{
+          let colSumY = 0, colHits = 0;
+          for (let y = 0; y < 100; y++) {{
             const i = (y * 160 + x) * 4;
             const r = d[i], g = d[i+1], b = d[i+2];
             if (Math.max(r, g, b) < 95) darkPx++;
             if (g > r + 28 && g > b + 20 && g > 80) {{
               bull++;
+              colSumY += y; colHits++;
               if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
             }} else if (r > g + 28 && r > b + 20 && r > 80) {{
               bear++;
+              colSumY += y; colHits++;
               if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
             }}
+          }}
+          if (colHits > 0) {{
+            const avgY = colSumY / colHits;
+            closeSeries.push(100 - avgY);
           }}
         }}
       }}
@@ -190,12 +303,21 @@ bridge_js = f"""
       if (tot < 20 || darkPx < 3200 || boundsSpan < 180) {{
         return new Response(JSON.stringify({{ detail: 'NO TRADE — Low candle density or invalid chart bounds' }}), {{ status: 400, headers: {{ 'Content-Type': 'application/json' }} }}));
       }}
-      const diff = ((bull - bear) / tot) * 100;
-      const signal = diff > 8 ? 'BUY (CALL)' : diff < -8 ? 'SELL (PUT)' : 'WAIT / NO TRADE';
-      const trend = diff > 8 ? 'BULLISH FLOW' : diff < -8 ? 'BEARISH FLOW' : 'MIXED / CHOP';
-      const conf = diff === 0 ? 50 : Math.min(84, Math.round((56 + Math.abs(diff) * 0.6) * 10) / 10);
+      const ai = evaluatePhase3Ai(closeSeries, bull, bear, minY, maxY);
+      const trend = ai.signal === 'BUY (CALL)'
+        ? 'BULLISH FLOW'
+        : ai.signal === 'SELL (PUT)'
+        ? 'BEARISH FLOW'
+        : 'MIXED / FILTERED';
       return new Response(
-        JSON.stringify({{ signal, confidence: conf, trend: `${{trend}} (${{pair}} • ${{mode}} • ${{tf}} • ${{liveSyncStatus}})` }}),
+        JSON.stringify({{
+          signal: ai.signal,
+          confidence: ai.confidence,
+          next_bias: ai.nextBias,
+          filter_reason: ai.filterReason,
+          indicators: ai.indicators,
+          trend: `${{trend}} (${{pair}} • ${{mode}} • ${{tf}} • ${{liveSyncStatus}} • Bias:${{ai.nextBias}})`
+        }}),
         {{ status: 200, headers: {{ 'Content-Type': 'application/json' }} }}
       );
     }}
