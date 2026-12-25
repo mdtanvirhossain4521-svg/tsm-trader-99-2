@@ -1751,22 +1751,34 @@
           setScanResult("error", "NO TRADE", d.detail || "API failure — Analysis error");
           return;
         }
-        const metaLine = d.filter_reason ? `<br><span style="font-size:10.5px;color:var(--cyan);">${d.filter_reason}</span>` : "";
-        const srcLine = d.market_validation && d.market_validation.source_status
+        const sig = d && d.signal ? String(d.signal) : "WAIT / NO TRADE";
+        const confNum = (d && typeof d.confidence === "number" && !Number.isNaN(d.confidence)) ? d.confidence : null;
+        const confText = confNum !== null ? `${confNum}%` : "--";
+        const trdText = d && d.trend ? String(d.trend) : "NO TREND DATA";
+        const metaLine = d && d.filter_reason ? `<br><span style="font-size:10.5px;color:var(--cyan);">${d.filter_reason}</span>` : "";
+        const srcLine = d && d.market_validation && d.market_validation.source_status
           ? `<br><span style="font-size:10px;opacity:0.78;">Source: ${d.market_validation.source_status} • Pairs: ${d.market_validation.supported_count}</span>`
           : "";
+        if (!d || !d.signal || confNum === null) {
+          setScanResult(
+            "warn",
+            "INCOMPLETE",
+            `<b>${sig}</b> (${confText})<br><span style="font-size:11.5px;opacity:0.88;">${selectedPair} • ${mode} • ${tf} • ${trdText}</span>${metaLine}${srcLine}`
+          );
+          return;
+        }
         setScanResult(
           "ok",
           "VERIFIED",
-          `<b>${d.signal}</b> (${d.confidence}%)<br><span style="font-size:11.5px;opacity:0.88;">${selectedPair} • ${mode} • ${tf} • ${d.trend}</span>${metaLine}${srcLine}`
+          `<b>${sig}</b> (${confText})<br><span style="font-size:11.5px;opacity:0.88;">${selectedPair} • ${mode} • ${tf} • ${trdText}</span>${metaLine}${srcLine}`
         );
         appendSignalHistory({
           pair: selectedPair,
           mode,
           tf,
-          signal: d.signal,
-          confidence: d.confidence,
-          accuracy: d.confidence,
+          signal: sig,
+          confidence: confNum,
+          accuracy: confNum,
           sampleType: "LIVE"
         });
       } catch (_) {
