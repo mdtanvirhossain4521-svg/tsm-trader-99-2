@@ -371,17 +371,20 @@ bridge_js = f"""
         return new Response(JSON.stringify({{ detail: 'NO TRADE — Low candle density or invalid chart bounds' }}), {{ status: 400, headers: {{ 'Content-Type': 'application/json' }} }}));
       }}
       const ai = evaluatePhase3Ai(closeSeries, bull, bear, minY, maxY);
-      const trend = ai.signal === 'BUY (CALL)'
+      const safeSignal = String((ai && ai.signal) || 'WAIT / NO TRADE');
+      const safeConf = (ai && typeof ai.confidence === 'number' && !Number.isNaN(ai.confidence)) ? ai.confidence : 50;
+      const safeBias = String((ai && ai.nextBias) || 'NEUTRAL');
+      const trend = safeSignal === 'BUY (CALL)'
         ? 'BULLISH FLOW'
-        : ai.signal === 'SELL (PUT)'
+        : safeSignal === 'SELL (PUT)'
         ? 'BEARISH FLOW'
         : 'MIXED / FILTERED';
       return new Response(
         JSON.stringify({{
-          signal: ai.signal,
-          confidence: ai.confidence,
-          next_bias: ai.nextBias,
-          filter_reason: ai.filterReason,
+          signal: safeSignal,
+          confidence: safeConf,
+          next_bias: safeBias,
+          filter_reason: String((ai && ai.filterReason) || 'Indicator check completed'),
           indicators: ai.indicators,
           market_validation: {{
             mode,
@@ -390,7 +393,7 @@ bridge_js = f"""
             source_status: liveSyncStatus,
             supported_count: mode === 'OTC' ? OTC_PAIRS.length : REAL_PAIRS.length
           }},
-          trend: `${{trend}} (${{pair}} • ${{mode}} • ${{tf}} • ${{liveSyncStatus}} • Bias:${{ai.nextBias}})`
+          trend: `${{trend}} (${{pair}} • ${{mode}} • ${{tf}} • ${{liveSyncStatus}} • Bias:${{safeBias}})`
         }}),
         {{ status: 200, headers: {{ 'Content-Type': 'application/json' }} }}
       );
