@@ -707,6 +707,17 @@
       background: rgba(12, 24, 18, 0.92);
       color: var(--neon-soft);
     }
+
+    /* Phase 7: Mobile Responsive & Overflow Safety */
+    @media (max-width: 420px) {
+      body { padding: 10px 6px; }
+      .sketch-frame { padding: 12px; border-radius: 16px; gap: 11px; }
+      .modern-brand-title { font-size: 21px; letter-spacing: 1.2px; }
+      .clock-val { font-size: 9.5px; }
+      .backtest-grid-3 { grid-template-columns: 1fr; }
+      .report-strip { grid-template-columns: 1fr; }
+      .history-row-main { flex-wrap: wrap; }
+    }
   </style>
 </head>
 <body>
@@ -1016,7 +1027,7 @@
       try {
         const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
         const parsed = raw ? JSON.parse(raw) : [];
-        signalHistory = Array.isArray(parsed) ? parsed : [];
+        signalHistory = Array.isArray(parsed) ? parsed.filter(x => x && typeof x === "object") : [];
       } catch (_) {
         signalHistory = [];
       }
@@ -1790,6 +1801,13 @@
 
     gInput.addEventListener("change", e => handleFileSelection(e.target.files, gInput));
     cInput.addEventListener("change", e => handleFileSelection(e.target.files, cInput));
+
+    window.__TSM_UI_QA__ = {
+      phase: "phase7-complete",
+      historyCount: () => signalHistory.length,
+      currentMode: () => mode,
+      currentTimeframe: () => tf
+    };
   </script>
 </body>
 </html>
