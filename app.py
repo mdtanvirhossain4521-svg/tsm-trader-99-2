@@ -93,6 +93,15 @@ bridge_js = f"""
     return diff === 0;
   }}
 
+  function readAccessKey(opts) {{
+    const h = opts && opts.headers;
+    if (!h) return '';
+    if (typeof h.get === 'function') {{
+      return h.get('X-Access-Key') || h.get('x-access-key') || '';
+    }}
+    return h['X-Access-Key'] || h['x-access-key'] || '';
+  }}
+
   function isSessionValid(reqKey) {{
     if (!reqKey || !timingSafeEqual(reqKey, APP_PW)) return false;
     if (!authIssuedAt) return false;
@@ -249,7 +258,7 @@ bridge_js = f"""
       );
     }}
     if (u.includes('/api/markets')) {{
-      const reqKey = (opts && opts.headers && (opts.headers['X-Access-Key'] || opts.headers['x-access-key'])) || '';
+      const reqKey = readAccessKey(opts);
       if (!isSessionValid(reqKey)) {{
         return new Response(JSON.stringify({{ detail: 'Unauthorized or expired session' }}), {{ status: 401, headers: {{ 'Content-Type': 'application/json' }} }}));
       }}
@@ -265,138 +274,150 @@ bridge_js = f"""
       );
     }}
     if (u.includes('/api/analyze')) {{
-      const reqKey = (opts && opts.headers && (opts.headers['X-Access-Key'] || opts.headers['x-access-key'])) || '';
-      if (!isSessionValid(reqKey)) {{
-        return new Response(JSON.stringify({{ detail: 'Unauthorized or expired access key' }}), {{ status: 401, headers: {{ 'Content-Type': 'application/json' }} }}));
-      }}
-      const fd = opts.body;
-      const mode = String((fd && fd.get && fd.get('market_mode')) || 'OTC').toUpperCase();
-      const pair = String((fd && fd.get && fd.get('selected_pair')) || '').trim();
-      const tf = String((fd && fd.get && fd.get('trade_time')) || '1M').toUpperCase();
-      const file = fd && fd.get && fd.get('file');
-
-      if (mode !== 'OTC' && mode !== 'REAL') {{
-        return new Response(
-          JSON.stringify({{ detail: `NO TRADE — Unsupported market mode (${{mode}})` }}),
-          {{ status: 400, headers: {{ 'Content-Type': 'application/json' }} }}
-        );
-      }}
-
-      const validPair = isPairSupportedForMode(mode, pair);
-      if (!validPair) {{
-        return new Response(
-          JSON.stringify({{ detail: `NO TRADE — Pair/Mode mismatch (${{pair || '-'}} vs ${{mode}})` }}),
-          {{ status: 400, headers: {{ 'Content-Type': 'application/json' }} }}
-        );
-      }}
-
-      const allowedTfs = MARKET_TF_MAP[mode] || REAL_ALLOWED_TFS;
-      if (!allowedTfs.includes(tf)) {{
-        return new Response(
-          JSON.stringify({{ detail: `NO TRADE — Timeframe ${{tf}} not valid for ${{mode}}` }}),
-          {{ status: 400, headers: {{ 'Content-Type': 'application/json' }} }}
-        );
-      }}
-
-      if (mode === 'OTC' && !OTC_SOURCE_VERIFIED) {{
-        return new Response(
-          JSON.stringify({{ detail: 'NO TRADE — OTC data source fail-safe lock active' }}),
-          {{ status: 503, headers: {{ 'Content-Type': 'application/json' }} }}
-        );
-      }}
-
-      let liveSyncStatus = mode === 'OTC' ? 'OTC-VERIFIED' : 'LOCAL-FALLBACK';
-      if (mode === 'REAL' && LIVE_REAL_API) {{
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 5000);
-        try {{
-          const probe = await origFetch(`${{LIVE_REAL_API}}?pair=${{encodeURIComponent(pair)}}&tf=${{encodeURIComponent(tf)}}`, {{ cache: 'no-store', signal: ctrl.signal }});
-          if (!probe.ok) {{
-            return new Response(
-              JSON.stringify({{ detail: 'NO TRADE — Live REAL market API check failed' }}),
-              {{ status: 502, headers: {{ 'Content-Type': 'application/json' }} }}
-            );
-          }}
-          liveSyncStatus = 'LIVE-API-SYNCED';
-        }} catch (_) {{
-          return new Response(
-            JSON.stringify({{ detail: 'NO TRADE — Live REAL market API unreachable' }}),
-            {{ status: 502, headers: {{ 'Content-Type': 'application/json' }} }}
-          );
-        }} finally {{
-          clearTimeout(timer);
+      try {{
+        const reqKey = readAccessKey(opts);
+        if (!isSessionValid(reqKey)) {{
+          return new Response(JSON.stringify({{ detail: 'Unauthorized or expired access key' }}), {{ status: 401, headers: {{ 'Content-Type': 'application/json' }} }}));
         }}
-      }}
+        const fd = opts.body;
+        const mode = String((fd && fd.get && fd.get('market_mode')) || 'OTC').toUpperCase();
+        const pair = String((fd && fd.get && fd.get('selected_pair')) || '').trim();
+        const tf = String((fd && fd.get && fd.get('trade_time')) || '1M').toUpperCase();
+        const file = fd && fd.get && fd.get('file');
 
-      let bull = 0, bear = 0, darkPx = 0, minX = 160, maxX = 0, minY = 100, maxY = 0;
-      const closeSeries = [];
-      if (file && file.arrayBuffer) {{
-        const bmp = await createImageBitmap(file).catch(() => null);
-        if (!bmp || bmp.width < 120 || bmp.height < 80) {{
+        if (mode !== 'OTC' && mode !== 'REAL') {{
           return new Response(
-            JSON.stringify({{ detail: 'NO TRADE — Chart quality/resolution too low' }}),
+            JSON.stringify({{ detail: `NO TRADE — Unsupported market mode (${{mode}})` }}),
             {{ status: 400, headers: {{ 'Content-Type': 'application/json' }} }}
           );
         }}
-        const c = document.createElement('canvas');
-        c.width = 160; c.height = 100;
-        const ctx = c.getContext('2d');
-        ctx.drawImage(bmp, 0, 0, 160, 100);
-        const d = ctx.getImageData(0, 0, 160, 100).data;
-        for (let x = 0; x < 160; x++) {{
-          let colSumY = 0, colHits = 0;
-          for (let y = 0; y < 100; y++) {{
-            const i = (y * 160 + x) * 4;
-            const r = d[i], g = d[i+1], b = d[i+2];
-            if (Math.max(r, g, b) < 95) darkPx++;
-            if (g > r + 28 && g > b + 20 && g > 80) {{
-              bull++;
-              colSumY += y; colHits++;
-              if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
-            }} else if (r > g + 28 && r > b + 20 && r > 80) {{
-              bear++;
-              colSumY += y; colHits++;
-              if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
+
+        const validPair = isPairSupportedForMode(mode, pair);
+        if (!validPair) {{
+          return new Response(
+            JSON.stringify({{ detail: `NO TRADE — Pair/Mode mismatch (${{pair || '-'}} vs ${{mode}})` }}),
+            {{ status: 400, headers: {{ 'Content-Type': 'application/json' }} }}
+          );
+        }}
+
+        const allowedTfs = MARKET_TF_MAP[mode] || REAL_ALLOWED_TFS;
+        if (!allowedTfs.includes(tf)) {{
+          return new Response(
+            JSON.stringify({{ detail: `NO TRADE — Timeframe ${{tf}} not valid for ${{mode}}` }}),
+            {{ status: 400, headers: {{ 'Content-Type': 'application/json' }} }}
+          );
+        }}
+
+        if (mode === 'OTC' && !OTC_SOURCE_VERIFIED) {{
+          return new Response(
+            JSON.stringify({{ detail: 'NO TRADE — OTC data source fail-safe lock active' }}),
+            {{ status: 503, headers: {{ 'Content-Type': 'application/json' }} }}
+          );
+        }}
+
+        let liveSyncStatus = mode === 'OTC' ? 'OTC-VERIFIED' : 'LOCAL-FALLBACK';
+        if (mode === 'REAL' && LIVE_REAL_API) {{
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 5000);
+          try {{
+            const probe = await origFetch(`${{LIVE_REAL_API}}?pair=${{encodeURIComponent(pair)}}&tf=${{encodeURIComponent(tf)}}`, {{ cache: 'no-store', signal: ctrl.signal }});
+            if (!probe.ok) {{
+              return new Response(
+                JSON.stringify({{ detail: 'NO TRADE — Live REAL market API check failed' }}),
+                {{ status: 502, headers: {{ 'Content-Type': 'application/json' }} }}
+              );
             }}
-          }}
-          if (colHits > 0) {{
-            const avgY = colSumY / colHits;
-            closeSeries.push(100 - avgY);
+            liveSyncStatus = 'LIVE-API-SYNCED';
+          }} catch (_) {{
+            return new Response(
+              JSON.stringify({{ detail: 'NO TRADE — Live REAL market API unreachable' }}),
+              {{ status: 502, headers: {{ 'Content-Type': 'application/json' }} }}
+            );
+          }} finally {{
+            clearTimeout(timer);
           }}
         }}
+
+        let bull = 0, bear = 0, darkPx = 0, minX = 160, maxX = 0, minY = 100, maxY = 0;
+        const closeSeries = [];
+        if (file && file.arrayBuffer) {{
+          const bmp = await createImageBitmap(file).catch(() => null);
+          if (!bmp || bmp.width < 120 || bmp.height < 80) {{
+            return new Response(
+              JSON.stringify({{ detail: 'NO TRADE — Chart quality/resolution too low' }}),
+              {{ status: 400, headers: {{ 'Content-Type': 'application/json' }} }}
+            );
+          }}
+          const c = document.createElement('canvas');
+          c.width = 160; c.height = 100;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(bmp, 0, 0, 160, 100);
+          const d = ctx.getImageData(0, 0, 160, 100).data;
+          for (let x = 0; x < 160; x++) {{
+            let colSumY = 0, colHits = 0;
+            for (let y = 0; y < 100; y++) {{
+              const i = (y * 160 + x) * 4;
+              const r = d[i], g = d[i+1], b = d[i+2];
+              if (Math.max(r, g, b) < 95) darkPx++;
+              if (g > r + 28 && g > b + 20 && g > 80) {{
+                bull++;
+                colSumY += y; colHits++;
+                if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
+              }} else if (r > g + 28 && r > b + 20 && r > 80) {{
+                bear++;
+                colSumY += y; colHits++;
+                if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
+              }}
+            }}
+            if (colHits > 0) {{
+              const avgY = colSumY / colHits;
+              closeSeries.push(100 - avgY);
+            }}
+          }}
+        }}
+        const tot = bull + bear;
+        const boundsSpan = maxX > minX && maxY > minY ? (maxX - minX) * (maxY - minY) : 0;
+        if (tot < 20 || darkPx < 3200 || boundsSpan < 180) {{
+          return new Response(JSON.stringify({{ detail: 'NO TRADE — Low candle density or invalid chart bounds' }}), {{ status: 400, headers: {{ 'Content-Type': 'application/json' }} }}));
+        }}
+        const ai = evaluatePhase3Ai(closeSeries, bull, bear, minY, maxY);
+        const safeSignal = String((ai && ai.signal) || 'WAIT / NO TRADE');
+        const safeConf = (ai && typeof ai.confidence === 'number' && !Number.isNaN(ai.confidence)) ? ai.confidence : 50;
+        const safeBias = String((ai && ai.nextBias) || 'NEUTRAL');
+        const trend = safeSignal === 'BUY (CALL)'
+          ? 'BULLISH FLOW'
+          : safeSignal === 'SELL (PUT)'
+          ? 'BEARISH FLOW'
+          : 'MIXED / FILTERED';
+        return new Response(
+          JSON.stringify({{
+            signal: safeSignal,
+            confidence: safeConf,
+            next_bias: safeBias,
+            filter_reason: String((ai && ai.filterReason) || 'Indicator check completed'),
+            indicators: ai.indicators,
+            market_validation: {{
+              mode,
+              pair,
+              timeframe: tf,
+              source_status: liveSyncStatus,
+              supported_count: mode === 'OTC' ? OTC_PAIRS.length : REAL_PAIRS.length
+            }},
+            trend: `${{trend}} (${{pair}} • ${{mode}} • ${{tf}} • ${{liveSyncStatus}} • Bias:${{safeBias}})`
+          }}),
+          {{ status: 200, headers: {{ 'Content-Type': 'application/json' }} }}
+        );
+      }} catch (bridgeErr) {{
+        return new Response(
+          JSON.stringify({{
+            signal: 'WAIT / NO TRADE',
+            confidence: 50,
+            trend: 'BRIDGE FALLBACK',
+            filter_reason: bridgeErr && bridgeErr.message ? bridgeErr.message : 'Bridge analyze fallback'
+          }}),
+          {{ status: 200, headers: {{ 'Content-Type': 'application/json' }} }}
+        );
       }}
-      const tot = bull + bear;
-      const boundsSpan = maxX > minX && maxY > minY ? (maxX - minX) * (maxY - minY) : 0;
-      if (tot < 20 || darkPx < 3200 || boundsSpan < 180) {{
-        return new Response(JSON.stringify({{ detail: 'NO TRADE — Low candle density or invalid chart bounds' }}), {{ status: 400, headers: {{ 'Content-Type': 'application/json' }} }}));
-      }}
-      const ai = evaluatePhase3Ai(closeSeries, bull, bear, minY, maxY);
-      const safeSignal = String((ai && ai.signal) || 'WAIT / NO TRADE');
-      const safeConf = (ai && typeof ai.confidence === 'number' && !Number.isNaN(ai.confidence)) ? ai.confidence : 50;
-      const safeBias = String((ai && ai.nextBias) || 'NEUTRAL');
-      const trend = safeSignal === 'BUY (CALL)'
-        ? 'BULLISH FLOW'
-        : safeSignal === 'SELL (PUT)'
-        ? 'BEARISH FLOW'
-        : 'MIXED / FILTERED';
-      return new Response(
-        JSON.stringify({{
-          signal: safeSignal,
-          confidence: safeConf,
-          next_bias: safeBias,
-          filter_reason: String((ai && ai.filterReason) || 'Indicator check completed'),
-          indicators: ai.indicators,
-          market_validation: {{
-            mode,
-            pair,
-            timeframe: tf,
-            source_status: liveSyncStatus,
-            supported_count: mode === 'OTC' ? OTC_PAIRS.length : REAL_PAIRS.length
-          }},
-          trend: `${{trend}} (${{pair}} • ${{mode}} • ${{tf}} • ${{liveSyncStatus}} • Bias:${{safeBias}})`
-        }}),
-        {{ status: 200, headers: {{ 'Content-Type': 'application/json' }} }}
-      );
     }}
     return origFetch(url, opts);
   }};
@@ -405,7 +426,7 @@ bridge_js = f"""
 """
 
 if raw_html:
-    final_html = raw_html.replace("</body>", f"{bridge_js}\n</body>")
+    final_html = raw_html.replace("</body>", f"{bridge_js}\n</body>") if "</body>" in raw_html else (raw_html + f"\n{bridge_js}")
     components.html(final_html, height=1160, scrolling=True)
 else:
     st.error("static/index.html not found.")
