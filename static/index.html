@@ -271,6 +271,7 @@
       background: rgba(8, 15, 11, 0.9); color: #e2f8ea;
       padding: 10px; font-size: 13px; font-weight: 700; cursor: pointer;
     }
+    .mode-pill:disabled { opacity: 0.45; cursor: not-allowed; }
     .mode-pill.active {
       border-color: var(--neon);
       background: linear-gradient(180deg, #1b5231 0%, #0d2a18 100%);
@@ -319,6 +320,7 @@
       border: 1.5px solid var(--danger); background: rgba(35, 10, 12, 0.92);
       color: #ff9c9c; font-size: 15px; font-weight: 700; cursor: pointer;
     }
+    .clear-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     @keyframes laserMove { 0% { top: -24px; } 100% { top: 100%; } }
 
     /* Updated Screenshot Analysis Unique Styles */
@@ -792,6 +794,7 @@
     let tf = "1M";
     let selectedPair = "";
     let currentPairsList = [...FALLBACK.OTC];
+    let scanBusy = false; // Phase 1.1: single-analysis lock
 
     const pages = {
       login: document.getElementById("pageLogin"),
@@ -800,6 +803,9 @@
       scan: document.getElementById("pageScan")
     };
     function showPage(name) {
+      if (name !== "login" && !token) {
+        name = "login";
+      }
       Object.entries(pages).forEach(([k, el]) => {
         const hide = k !== name;
         el.classList.toggle("hidden", hide);
@@ -840,7 +846,7 @@
       document.querySelectorAll("#scanTfBar .scan-tf-btn").forEach(btn => {
         const code = btn.dataset.tf;
         const ok = allowed.includes(code);
-        btn.disabled = !ok;
+        btn.disabled = !ok || scanBusy;
         btn.classList.toggle("active", ok && code === tf);
       });
     }
@@ -875,6 +881,7 @@
     }
 
     async function loadPairs(nextMode) {
+      if (scanBusy) return;
       mode = nextMode;
       ["autoOtcBtn", "scanOtcBtn"].forEach(id => document.getElementById(id).classList.toggle("active", mode === "OTC"));
       ["autoRealBtn", "scanRealBtn"].forEach(id => document.getElementById(id).classList.toggle("active", mode === "REAL"));
@@ -887,13 +894,20 @@
           cache: "no-store",
           headers: { "X-Access-Key": token }
         });
+        if (r.status === 401 || r.status === 403) {
+          token = "";
+          showPage("login");
+          return;
+        }
         if (r.ok) {
           const d = await r.json();
           if (Array.isArray(d.pairs) && d.pairs.length) {
             populatePairs(d.pairs.map(x => x.pair || x), searchVal);
           }
         }
-      } catch (_) {}
+      } catch (_) {
+        setScanResult("warn", "API WARN", "Markets API unavailable — fallback list active.");
+      }
     }
 
     const nickInput = document.getElementById("nickInput");
@@ -949,6 +963,7 @@
 
     document.getElementById("openAutoBtn").addEventListener("click", () => showPage("auto"));
     document.getElementById("openScanBtn").addEventListener("click", () => {
+      if (!token) { showPage("login"); return; }
       applyMarketTimeframes(mode);
       showPage("scan");
     });
@@ -966,7 +981,7 @@
 
     document.querySelectorAll("#scanTfBar .scan-tf-btn").forEach(btn => {
       btn.addEventListener("click", () => {
-        if (btn.disabled) return;
+        if (btn.disabled || scanBusy) return;
         tf = btn.dataset.tf;
         document.querySelectorAll("#scanTfBar .scan-tf-btn").forEach(c => c.classList.toggle("active", c.dataset.tf === tf));
       });
@@ -1025,8 +1040,33 @@
 
     const gInput = document.getElementById("galleryInput");
     const cInput = document.getElementById("cameraInput");
-    document.getElementById("galleryBtn").addEventListener("click", () => gInput.click());
-    document.getElementById("cameraBtn").addEventListener("click", () => cInput.click());
+    gInput.removeAttribute("multiple");
+    cInput.removeAttribute("multiple");
+
+    function setScanControlsLocked(locked) {
+      ["galleryBtn", "cameraBtn", "clearScanBtn", "scanOtcBtn", "scanRealBtn", "clearPairSearchBtn", "scanPairSearch", "scanPairSelect"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = locked;
+      });
+      gInput.disabled = locked;
+      cInput.disabled = locked;
+      applyMarketTimeframes(mode);
+    }
+
+    document.getElementById("galleryBtn").addEventListener("click", () => {
+      if (scanBusy) {
+        setScanResult("warn", "BUSY", "আগের স্ক্রিনশট বিশ্লেষণ চলছে। NO TRADE লক সক্রিয়।");
+        return;
+      }
+      gInput.click();
+    });
+    document.getElementById("cameraBtn").addEventListener("click", () => {
+      if (scanBusy) {
+        setScanResult("warn", "BUSY", "আগের স্ক্রিনশট বিশ্লেষণ চলছে। NO TRADE লক সক্রিয়।");
+        return;
+      }
+      cInput.click();
+    });
 
     function setScanResult(state, pill, html) {
       const box = document.getElementById("scanResultBox");
@@ -1038,6 +1078,7 @@
     }
 
     function clearScan() {
+      if (scanBusy) return;
       gInput.value = ""; cInput.value = "";
       document.getElementById("scanPreviewImg").classList.add("hidden");
       document.getElementById("scanLaser").classList.add("hidden");
@@ -1175,12 +1216,23 @@
 
     async function analyzeFile(file) {
       if (!file) return;
+      if (!token) {
+        setScanResult("error", "AUTH LOCK", "Private access required. Please login again.");
+        showPage("login");
+        return;
+      }
+      if (!file.type || !file.type.startsWith("image/")) {
+        setScanResult("error", "NO TRADE", "শুধুমাত্র ইমেজ ফাইল গ্রহণযোগ্য।");
+        return;
+      }
+
       const imgEl = document.getElementById("scanPreviewImg");
       const laser = document.getElementById("scanLaser");
       const enhanceBadge = document.getElementById("scanEnhanceBadge");
 
       enhanceBadge.classList.add("hidden");
-      imgEl.src = URL.createObjectURL(file);
+      const previewUrl = URL.createObjectURL(file);
+      imgEl.src = previewUrl;
       imgEl.classList.remove("hidden");
       laser.classList.remove("hidden");
       document.getElementById("scanPlaceholder").classList.add("hidden");
@@ -1192,8 +1244,9 @@
       try {
         loadedImg = await loadImageElement(file);
       } catch (_) {
+        URL.revokeObjectURL(previewUrl);
         laser.classList.add("hidden");
-        setScanResult("error", "INVALID", "এটি ভুল স্ক্রিনশট। দয়া করে মার্কেটের আসল স্ক্রিনশট জমা দিন।");
+        setScanResult("error", "NO TRADE", "এটি ভুল স্ক্রিনশট। দয়া করে মার্কেটের আসল স্ক্রিনশট জমা দিন।");
         return;
       }
 
@@ -1201,7 +1254,8 @@
       laser.classList.add("hidden");
 
       if (!check.isQuotexChart) {
-        setScanResult("error", "WRONG PIC", "এটি ভুল স্ক্রিনশট। দয়া করে মার্কেটের আসল স্ক্রিনশট জমা দিন।");
+        URL.revokeObjectURL(previewUrl);
+        setScanResult("error", "NO TRADE", "এটি ভুল স্ক্রিনশট। দয়া করে মার্কেটের আসল স্ক্রিনশট জমা দিন।");
         return;
       }
 
@@ -1212,15 +1266,17 @@
       const tfLooksValid = allowedTfs.includes(tf);
 
       if (!pairLooksValid || !tfLooksValid) {
+        URL.revokeObjectURL(previewUrl);
         setScanResult(
           "warn",
-          "MISMATCH",
+          "NO TRADE",
           `সিলেক্ট করা পেয়ার (<b>${selectedPair || "-"}</b>) বা টাইমফ্রেম (<b>${tf}</b>) <b>${mode}</b> মার্কেটের সাথে মিলছে না। অ্যানালাইজ আটকে রাখা হয়েছে।`
         );
         return;
       }
 
       imgEl.src = check.dataUrl;
+      URL.revokeObjectURL(previewUrl);
       enhanceBadge.classList.remove("hidden");
 
       const enhancedBlob = await check.blobPromise;
@@ -1237,9 +1293,16 @@
           headers: token ? { "X-Access-Key": token } : {},
           body: fd
         });
-        const d = await r.json();
+        let d = {};
+        try { d = await r.json(); } catch (_) { d = {}; }
+        if (r.status === 401 || r.status === 403) {
+          token = "";
+          setScanResult("error", "AUTH LOCK", "Session expired. Please login again.");
+          showPage("login");
+          return;
+        }
         if (!r.ok) {
-          setScanResult("error", "ERROR", d.detail || "Analysis error");
+          setScanResult("error", "NO TRADE", d.detail || "API failure — Analysis error");
           return;
         }
         setScanResult(
@@ -1248,11 +1311,37 @@
           `<b>${d.signal}</b> (${d.confidence}%)<br><span style="font-size:11.5px;opacity:0.88;">${selectedPair} • ${mode} • ${tf} • ${d.trend}</span>`
         );
       } catch (_) {
-        setScanResult("error", "NETWORK", "Network error while analyzing chart.");
+        setScanResult("error", "API FAIL", "NO TRADE — Network/API failure while analyzing chart.");
       }
     }
-    gInput.addEventListener("change", e => analyzeFile(e.target.files[0]));
-    cInput.addEventListener("change", e => analyzeFile(e.target.files[0]));
+
+    async function handleFileSelection(fileList, sourceInput) {
+      if (scanBusy) {
+        if (sourceInput) sourceInput.value = "";
+        setScanResult("warn", "BUSY", "আগের স্ক্রিনশট বিশ্লেষণ চলছে। একসময়ে ১টির বেশি ফাইল অনুমোদিত নয়।");
+        return;
+      }
+      if (!fileList || fileList.length === 0) return;
+      if (fileList.length > 1) {
+        gInput.value = "";
+        cInput.value = "";
+        setScanResult("warn", "SINGLE ONLY", "NO TRADE — একসময়ে শুধু ১টি স্ক্রিনশট আপলোড করা যাবে।");
+        return;
+      }
+      scanBusy = true;
+      setScanControlsLocked(true);
+      try {
+        await analyzeFile(fileList[0]);
+      } finally {
+        gInput.value = "";
+        cInput.value = "";
+        scanBusy = false;
+        setScanControlsLocked(false);
+      }
+    }
+
+    gInput.addEventListener("change", e => handleFileSelection(e.target.files, gInput));
+    cInput.addEventListener("change", e => handleFileSelection(e.target.files, cInput));
   </script>
 </body>
 </html>
