@@ -655,6 +655,58 @@
     }
     .wl-btn.win.active { background: #196b34; border-color: var(--neon); color: #fff; }
     .wl-btn.loss.active { background: #7a1c24; border-color: var(--danger); color: #fff; }
+
+    /* Phase 6: Backtesting, OOS & Win-Rate Report Styles */
+    .backtest-box {
+      border: 1px solid rgba(255, 183, 3, 0.36);
+      border-radius: 12px;
+      padding: 10px;
+      background: rgba(13, 18, 15, 0.92);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 11px;
+    }
+    .backtest-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .bt-input, .bt-select {
+      width: 100%;
+      border: 1px solid rgba(44, 245, 216, 0.35);
+      border-radius: 8px;
+      background: rgba(5, 12, 10, 0.95);
+      color: #e9fff0;
+      padding: 6px 7px;
+      font-size: 10.5px;
+      outline: none;
+    }
+    .report-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 10.5px;
+    }
+    .report-card {
+      padding: 7px 8px;
+      border-radius: 9px;
+      border: 1px solid rgba(44, 245, 216, 0.25);
+      background: rgba(8, 18, 16, 0.92);
+    }
+    .tf-rate-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      font-size: 10px;
+    }
+    .tf-rate-chip {
+      padding: 3px 7px;
+      border-radius: 7px;
+      border: 1px solid rgba(57, 255, 20, 0.28);
+      background: rgba(12, 24, 18, 0.92);
+      color: var(--neon-soft);
+    }
   </style>
 </head>
 <body>
@@ -872,13 +924,52 @@
         <div class="history-stat-box">LOSS<br><b id="statLoss">0</b></div>
         <div class="history-stat-box">WIN %<br><b id="statRate">0%</b></div>
       </div>
+
+      <!-- Phase 6: OTC vs REAL & Timeframe Win-Rate Reports -->
+      <div class="report-strip">
+        <div class="report-card">OTC WIN RATE: <b id="statOtcRate">0%</b> <span id="statOtcSub" style="opacity:0.75;">(0/0)</span></div>
+        <div class="report-card">REAL WIN RATE: <b id="statRealRate">0%</b> <span id="statRealSub" style="opacity:0.75;">(0/0)</span></div>
+      </div>
+      <div id="tfWinRateBreakdown" class="tf-rate-chips"></div>
+
+      <!-- Phase 6: Historical Backtest & Out-of-Sample Entry -->
+      <div class="backtest-box">
+        <div style="color:#ffd166;font-weight:700;">BACKTEST &amp; OUT-OF-SAMPLE (OOS) COMPARE</div>
+        <div class="backtest-grid-3">
+          <select id="btSampleType" class="bt-select">
+            <option value="BACKTEST">BACKTEST</option>
+            <option value="OOS">OOS TEST</option>
+          </select>
+          <select id="btSignal" class="bt-select">
+            <option value="BUY (CALL)">BUY (CALL)</option>
+            <option value="SELL (PUT)">SELL (PUT)</option>
+            <option value="WAIT / NO TRADE">NO TRADE</option>
+          </select>
+          <select id="btActualCandle" class="bt-select">
+            <option value="UP">ACTUAL: UP</option>
+            <option value="DOWN">ACTUAL: DOWN</option>
+            <option value="FLAT">ACTUAL: FLAT</option>
+          </select>
+        </div>
+        <div class="backtest-grid-3">
+          <input id="btAccuracy" class="bt-input" type="number" min="40" max="99" value="72" placeholder="Acc %" />
+          <input id="btCandleLabel" class="bt-input" type="text" placeholder="Candle (e.g. C-14)" />
+          <button id="addBacktestBtn" class="mini-qa-btn" type="button">+ ADD &amp; COMPARE</button>
+        </div>
+      </div>
+
       <div class="history-actions">
         <button class="mini-qa-btn" data-hist-filter="ALL" type="button">ALL</button>
         <button class="mini-qa-btn" data-hist-filter="OTC" type="button">OTC</button>
         <button class="mini-qa-btn" data-hist-filter="REAL" type="button">REAL</button>
+        <button class="mini-qa-btn" data-hist-filter="BACKTEST" type="button">BACKTEST</button>
+        <button class="mini-qa-btn" data-hist-filter="OOS" type="button">OOS</button>
         <button id="exportAuditJsonBtn" class="mini-qa-btn" type="button">JSON</button>
+        <button id="exportAuditCsvBtn" class="mini-qa-btn" type="button">CSV</button>
+        <button id="importAuditJsonBtn" class="mini-qa-btn" type="button">IMPORT</button>
         <button id="clearHistoryBtn" class="mini-qa-btn" type="button">CLEAR</button>
       </div>
+      <input id="importAuditInput" type="file" accept="application/json,.json" class="hidden" />
       <div id="signalHistoryList" class="history-list"></div>
     </div>
     <div class="brand-footer">TSM TRADER 99</div>
@@ -933,8 +1024,25 @@
 
     function saveSignalHistory() {
       try {
-        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(signalHistory.slice(0, 120)));
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(signalHistory.slice(0, 200)));
       } catch (_) {}
+    }
+
+    function computeWinStats(items) {
+      const graded = items.filter(item => item.outcome === "WIN" || item.outcome === "LOSS");
+      const wins = graded.filter(item => item.outcome === "WIN").length;
+      const losses = graded.filter(item => item.outcome === "LOSS").length;
+      const rate = graded.length ? Math.round((wins / graded.length) * 100) : 0;
+      return { gradedCount: graded.length, wins, losses, rate };
+    }
+
+    function compareSignalWithCandle(signal, actualCandle) {
+      const sig = String(signal || "").toUpperCase();
+      const act = String(actualCandle || "").toUpperCase();
+      if (sig.includes("NO TRADE") || sig.includes("WAIT")) return act === "FLAT" ? "WIN" : "PENDING";
+      if (sig.includes("BUY")) return act === "UP" ? "WIN" : (act === "DOWN" ? "LOSS" : "PENDING");
+      if (sig.includes("SELL")) return act === "DOWN" ? "WIN" : (act === "UP" ? "LOSS" : "PENDING");
+      return "PENDING";
     }
 
     function renderSignalHistory() {
@@ -942,18 +1050,35 @@
       if (!listEl) return;
       const filtered = historyFilter === "ALL"
         ? signalHistory
-        : signalHistory.filter(item => item.mode === historyFilter);
+        : signalHistory.filter(item => item.mode === historyFilter || item.sampleType === historyFilter);
 
-      const graded = signalHistory.filter(item => item.outcome === "WIN" || item.outcome === "LOSS");
-      const wins = graded.filter(item => item.outcome === "WIN").length;
-      const losses = graded.filter(item => item.outcome === "LOSS").length;
-      const rate = graded.length ? Math.round((wins / graded.length) * 100) : 0;
+      const overall = computeWinStats(signalHistory);
+      const otcStats = computeWinStats(signalHistory.filter(i => i.mode === "OTC"));
+      const realStats = computeWinStats(signalHistory.filter(i => i.mode === "REAL"));
 
       document.getElementById("statTotal").textContent = String(signalHistory.length);
-      document.getElementById("statWin").textContent = String(wins);
-      document.getElementById("statLoss").textContent = String(losses);
-      document.getElementById("statRate").textContent = `${rate}%`;
+      document.getElementById("statWin").textContent = String(overall.wins);
+      document.getElementById("statLoss").textContent = String(overall.losses);
+      document.getElementById("statRate").textContent = `${overall.rate}%`;
       document.getElementById("historyFilterBadge").textContent = historyFilter;
+
+      document.getElementById("statOtcRate").textContent = `${otcStats.rate}%`;
+      document.getElementById("statOtcSub").textContent = `(${otcStats.wins}/${otcStats.gradedCount})`;
+      document.getElementById("statRealRate").textContent = `${realStats.rate}%`;
+      document.getElementById("statRealSub").textContent = `(${realStats.wins}/${realStats.gradedCount})`;
+
+      const tfBreakdownEl = document.getElementById("tfWinRateBreakdown");
+      if (tfBreakdownEl) {
+        const tfKeys = Array.from(new Set(signalHistory.map(i => i.tf).filter(Boolean)));
+        if (!tfKeys.length) {
+          tfBreakdownEl.innerHTML = `<span class="tf-rate-chip">TF WIN RATE: NO DATA</span>`;
+        } else {
+          tfBreakdownEl.innerHTML = tfKeys.map(k => {
+            const st = computeWinStats(signalHistory.filter(i => i.tf === k));
+            return `<span class="tf-rate-chip">${k}: ${st.rate}% (${st.wins}/${st.gradedCount})</span>`;
+          }).join("");
+        }
+      }
 
       if (!filtered.length) {
         listEl.innerHTML = `<div style="font-size:11px;opacity:0.7;text-align:center;padding:8px;">No audit records for ${historyFilter}</div>`;
@@ -963,11 +1088,11 @@
       listEl.innerHTML = filtered.map(item => `
         <div class="history-item">
           <div class="history-row-main">
-            <span><b>#${item.serial}</b> • ${item.pair} • <b>${item.signal}</b> (${item.confidence}%)</span>
-            <span style="color:var(--cyan);">${item.outcome}</span>
+            <span><b>#${item.serial}</b> • ${item.pair} • <b>${item.signal}</b> • Acc ${item.accuracy ?? item.confidence ?? 0}%</span>
+            <span style="color:var(--cyan);">${item.sampleType || "LIVE"} • ${item.outcome}</span>
           </div>
           <div class="history-row-main" style="opacity:0.84;font-size:10px;">
-            <span>${item.mode} • ${item.tf} • Candle ${item.candle} • ${item.timestamp}</span>
+            <span>${item.mode} • ${item.tf} • Candle ${item.candle} • Actual ${item.actualCandle || "-"} • ${item.timestamp}</span>
             <div class="wl-btns">
               <button class="wl-btn win ${item.outcome === "WIN" ? "active" : ""}" data-wl-id="${item.id}" data-wl="WIN" type="button">W</button>
               <button class="wl-btn loss ${item.outcome === "LOSS" ? "active" : ""}" data-wl-id="${item.id}" data-wl="LOSS" type="button">L</button>
@@ -982,7 +1107,10 @@
         ? Math.max(...signalHistory.map(x => Number(x.serial) || 0)) + 1
         : 1;
       const now = new Date();
-      const candleText = document.getElementById("scanCandleMeta").textContent || "00:--";
+      const candleText = record.candle || document.getElementById("scanCandleMeta").textContent || "00:--";
+      const actualCandle = record.actualCandle || "PENDING";
+      const autoOutcome = record.outcome || (actualCandle !== "PENDING" ? compareSignalWithCandle(record.signal, actualCandle) : "PENDING");
+      const confVal = Number(record.confidence || 0);
       const entry = {
         id: `${Date.now()}_${nextSerial}`,
         serial: nextSerial,
@@ -990,10 +1118,13 @@
         mode: record.mode || mode,
         tf: record.tf || tf,
         signal: record.signal || "WAIT / NO TRADE",
-        confidence: record.confidence || 0,
+        confidence: confVal,
+        accuracy: Number(record.accuracy ?? confVal),
+        sampleType: record.sampleType || "LIVE",
+        actualCandle,
         candle: candleText,
         timestamp: `${now.toISOString().slice(11, 19)} UTC | ${formatBd12h(now)}`,
-        outcome: "PENDING"
+        outcome: autoOutcome
       };
       signalHistory.unshift(entry);
       saveSignalHistory();
@@ -1007,6 +1138,27 @@
       btn.addEventListener("click", () => {
         historyFilter = btn.dataset.histFilter || "ALL";
         renderSignalHistory();
+      });
+    });
+
+    document.getElementById("addBacktestBtn").addEventListener("click", () => {
+      const sampleType = document.getElementById("btSampleType").value || "BACKTEST";
+      const btSignal = document.getElementById("btSignal").value || "WAIT / NO TRADE";
+      const actualCandle = document.getElementById("btActualCandle").value || "UP";
+      const acc = Math.max(0, Math.min(100, Number(document.getElementById("btAccuracy").value || 0)));
+      const candleLabel = (document.getElementById("btCandleLabel").value || "").trim() || (document.getElementById("scanCandleMeta").textContent || "00:--");
+      const pairToUse = selectedPair || (FALLBACK[mode] && FALLBACK[mode][0]) || "USD/BDT (OTC)";
+      appendSignalHistory({
+        pair: pairToUse,
+        mode,
+        tf,
+        signal: btSignal,
+        confidence: acc,
+        accuracy: acc,
+        sampleType,
+        actualCandle,
+        candle: candleLabel,
+        outcome: compareSignalWithCandle(btSignal, actualCandle)
       });
     });
 
@@ -1029,13 +1181,52 @@
     });
 
     document.getElementById("exportAuditJsonBtn").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(signalHistory, null, 2)], { type: "application/json" });
+      const payload = {
+        exported_at: new Date().toISOString(),
+        summary: {
+          overall: computeWinStats(signalHistory),
+          otc: computeWinStats(signalHistory.filter(i => i.mode === "OTC")),
+          real: computeWinStats(signalHistory.filter(i => i.mode === "REAL"))
+        },
+        records: signalHistory
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `tsm_trader99_audit_${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `tsm_trader99_backtest_${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("exportAuditCsvBtn").addEventListener("click", () => {
+      const headers = ["serial", "sampleType", "mode", "pair", "tf", "signal", "accuracy", "candle", "actualCandle", "outcome", "timestamp"];
+      const rows = signalHistory.map(r => headers.map(h => `"${String(r[h] ?? "").replace(/"/g, '""')}"`).join(","));
+      const csv = [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `tsm_trader99_backtest_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    const importAuditInput = document.getElementById("importAuditInput");
+    document.getElementById("importAuditJsonBtn").addEventListener("click", () => importAuditInput.click());
+    importAuditInput.addEventListener("change", async e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        const incoming = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.records) ? parsed.records : []);
+        if (incoming.length) {
+          signalHistory = incoming.concat(signalHistory).slice(0, 200);
+          saveSignalHistory();
+          renderSignalHistory();
+        }
+      } catch (_) {}
+      importAuditInput.value = "";
     });
 
     const pages = {
@@ -1563,7 +1754,9 @@
           mode,
           tf,
           signal: d.signal,
-          confidence: d.confidence
+          confidence: d.confidence,
+          accuracy: d.confidence,
+          sampleType: "LIVE"
         });
       } catch (_) {
         setScanResult("error", "API FAIL", "NO TRADE — Network/API failure while analyzing chart.");
