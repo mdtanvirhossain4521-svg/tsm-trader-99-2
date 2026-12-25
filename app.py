@@ -244,6 +244,8 @@ bridge_js = f"""
     ttlMs: AUTH_TTL_MS
   }};
 
+  window.__TSM_FETCH_INTERCEPTED__ = true;
+
   window.__TSM_ANALYZE_BRIDGE__ = async function(fd, reqKey) {{
     if (!isSessionValid(reqKey)) {{
       return {{ status: 401, data: {{ detail: 'Unauthorized or expired access key' }} }};
@@ -452,7 +454,12 @@ bridge_js = f"""
 """
 
 if raw_html:
-    final_html = raw_html.replace("</body>", f"{bridge_js}\n</body>") if "</body>" in raw_html else (raw_html + f"\n{bridge_js}")
+    if "</body>" in raw_html:
+        final_html = raw_html.replace("</body>", f"{bridge_js}\n</body>")
+    elif "</BODY>" in raw_html:
+        final_html = raw_html.replace("</BODY>", f"{bridge_js}\n</BODY>")
+    else:
+        final_html = raw_html + f"\n{bridge_js}"
     components.html(final_html, height=1160, scrolling=True)
 else:
     st.error("static/index.html not found.")
