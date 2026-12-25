@@ -1752,7 +1752,8 @@
           return;
         }
         const sig = d && d.signal ? String(d.signal) : "WAIT / NO TRADE";
-        const confNum = (d && typeof d.confidence === "number" && !Number.isNaN(d.confidence)) ? d.confidence : null;
+        const rawConf = d ? Number(d.confidence) : NaN;
+        const confNum = (!Number.isNaN(rawConf) && Number.isFinite(rawConf)) ? rawConf : null;
         const confText = confNum !== null ? `${confNum}%` : "--";
         const trdText = d && d.trend ? String(d.trend) : "NO TREND DATA";
         const metaLine = d && d.filter_reason ? `<br><span style="font-size:10.5px;color:var(--cyan);">${d.filter_reason}</span>` : "";
