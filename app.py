@@ -1,8 +1,8 @@
 import streamlit as st
 from streamlit_autorefresh import st_autorefresh
 from PIL import Image
-from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
+from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import numpy as np
 import cv2
 import feedparser
@@ -17,6 +17,13 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed"
 )
+
+
+def get_bd_timezone():
+    try:
+        return ZoneInfo("Asia/Dhaka")
+    except ZoneInfoNotFoundError:
+        return timezone(timedelta(hours=6))
 
 
 def load_logo_base64():
@@ -408,7 +415,7 @@ st.markdown(
 )
 
 utc_now = datetime.now(timezone.utc)
-bd_now = utc_now.astimezone(ZoneInfo("Asia/Dhaka"))
+bd_now = utc_now.astimezone(get_bd_timezone())
 
 current_sec = bd_now.second
 remaining_sec = 59 - current_sec
@@ -703,6 +710,7 @@ st.markdown(
 uploaded = st.file_uploader(
     "Choose a chart screenshot",
     type=["png", "jpg", "jpeg", "webp"],
+    accept_multiple_files=False,
     help="Upload a readable chart screenshot."
 )
 
