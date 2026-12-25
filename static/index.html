@@ -568,6 +568,93 @@
       text-align: center;
       color: #effff5;
     }
+
+    /* Phase 4: Signal History Log & QA Styles */
+    .history-panel {
+      border: 1.5px solid rgba(44, 245, 216, 0.35);
+      border-radius: 16px;
+      padding: 12px;
+      background: rgba(6, 13, 12, 0.94);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .history-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+    .history-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      text-align: center;
+      font-size: 10.5px;
+    }
+    .history-stat-box {
+      padding: 6px 4px;
+      border-radius: 9px;
+      border: 1px solid rgba(57, 255, 20, 0.24);
+      background: rgba(11, 22, 16, 0.9);
+    }
+    .history-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .mini-qa-btn {
+      border: 1px solid rgba(44, 245, 216, 0.45);
+      border-radius: 8px;
+      background: rgba(11, 28, 32, 0.9);
+      color: #d9fff9;
+      padding: 5px 8px;
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 230px;
+      overflow-y: auto;
+    }
+    .history-item {
+      border: 1px solid rgba(57, 255, 20, 0.22);
+      border-radius: 11px;
+      padding: 8px 10px;
+      background: rgba(10, 19, 15, 0.92);
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .history-row-main {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .wl-btns {
+      display: flex;
+      gap: 4px;
+    }
+    .wl-btn {
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 6px;
+      background: rgba(18, 28, 23, 0.95);
+      color: #e9fff0;
+      padding: 2px 7px;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .wl-btn.win.active { background: #196b34; border-color: var(--neon); color: #fff; }
+    .wl-btn.loss.active { background: #7a1c24; border-color: var(--danger); color: #fff; }
   </style>
 </head>
 <body>
@@ -772,6 +859,28 @@
       </div>
       <div id="scanResultText" class="result-body-text">Upload chart screenshot to analyze</div>
     </div>
+
+    <!-- Phase 4: Signal History Log & Backtest Audit -->
+    <div class="history-panel" id="signalHistoryPanel">
+      <div class="history-top-bar">
+        <span>SIGNAL AUDIT LOG (W/L)</span>
+        <span id="historyFilterBadge">ALL</span>
+      </div>
+      <div class="history-stats">
+        <div class="history-stat-box">TOTAL<br><b id="statTotal">0</b></div>
+        <div class="history-stat-box">WIN<br><b id="statWin">0</b></div>
+        <div class="history-stat-box">LOSS<br><b id="statLoss">0</b></div>
+        <div class="history-stat-box">WIN %<br><b id="statRate">0%</b></div>
+      </div>
+      <div class="history-actions">
+        <button class="mini-qa-btn" data-hist-filter="ALL" type="button">ALL</button>
+        <button class="mini-qa-btn" data-hist-filter="OTC" type="button">OTC</button>
+        <button class="mini-qa-btn" data-hist-filter="REAL" type="button">REAL</button>
+        <button id="exportAuditJsonBtn" class="mini-qa-btn" type="button">JSON</button>
+        <button id="clearHistoryBtn" class="mini-qa-btn" type="button">CLEAR</button>
+      </div>
+      <div id="signalHistoryList" class="history-list"></div>
+    </div>
     <div class="brand-footer">TSM TRADER 99</div>
   </section>
 
@@ -788,6 +897,7 @@
     };
     const OTC_TFS = ["5S", "10S", "15S", "30S", "1M", "5M", "15M", "1H", "4H", "1D"];
     const REAL_TFS = ["1M", "5M", "15M", "1H", "4H", "1D"];
+    const HISTORY_STORAGE_KEY = "tsm_trader99_signal_history_v1";
 
     let token = "";
     let mode = "OTC";
@@ -795,6 +905,125 @@
     let selectedPair = "";
     let currentPairsList = [...FALLBACK.OTC];
     let scanBusy = false; // Phase 1.1: single-analysis lock
+    let historyFilter = "ALL";
+    let signalHistory = [];
+
+    function loadSignalHistory() {
+      try {
+        const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        signalHistory = Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        signalHistory = [];
+      }
+    }
+
+    function saveSignalHistory() {
+      try {
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(signalHistory.slice(0, 120)));
+      } catch (_) {}
+    }
+
+    function renderSignalHistory() {
+      const listEl = document.getElementById("signalHistoryList");
+      if (!listEl) return;
+      const filtered = historyFilter === "ALL"
+        ? signalHistory
+        : signalHistory.filter(item => item.mode === historyFilter);
+
+      const graded = signalHistory.filter(item => item.outcome === "WIN" || item.outcome === "LOSS");
+      const wins = graded.filter(item => item.outcome === "WIN").length;
+      const losses = graded.filter(item => item.outcome === "LOSS").length;
+      const rate = graded.length ? Math.round((wins / graded.length) * 100) : 0;
+
+      document.getElementById("statTotal").textContent = String(signalHistory.length);
+      document.getElementById("statWin").textContent = String(wins);
+      document.getElementById("statLoss").textContent = String(losses);
+      document.getElementById("statRate").textContent = `${rate}%`;
+      document.getElementById("historyFilterBadge").textContent = historyFilter;
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<div style="font-size:11px;opacity:0.7;text-align:center;padding:8px;">No audit records for ${historyFilter}</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(item => `
+        <div class="history-item">
+          <div class="history-row-main">
+            <span><b>#${item.serial}</b> • ${item.pair} • <b>${item.signal}</b> (${item.confidence}%)</span>
+            <span style="color:var(--cyan);">${item.outcome}</span>
+          </div>
+          <div class="history-row-main" style="opacity:0.84;font-size:10px;">
+            <span>${item.mode} • ${item.tf} • Candle ${item.candle} • ${item.timestamp}</span>
+            <div class="wl-btns">
+              <button class="wl-btn win ${item.outcome === "WIN" ? "active" : ""}" data-wl-id="${item.id}" data-wl="WIN" type="button">W</button>
+              <button class="wl-btn loss ${item.outcome === "LOSS" ? "active" : ""}" data-wl-id="${item.id}" data-wl="LOSS" type="button">L</button>
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function appendSignalHistory(record) {
+      const nextSerial = signalHistory.length
+        ? Math.max(...signalHistory.map(x => Number(x.serial) || 0)) + 1
+        : 1;
+      const now = new Date();
+      const candleText = document.getElementById("scanCandleMeta").textContent || "00:--";
+      const entry = {
+        id: `${Date.now()}_${nextSerial}`,
+        serial: nextSerial,
+        pair: record.pair || selectedPair || "-",
+        mode: record.mode || mode,
+        tf: record.tf || tf,
+        signal: record.signal || "WAIT / NO TRADE",
+        confidence: record.confidence || 0,
+        candle: candleText,
+        timestamp: `${now.toISOString().slice(11, 19)} UTC | ${formatBd12h(now)}`,
+        outcome: "PENDING"
+      };
+      signalHistory.unshift(entry);
+      saveSignalHistory();
+      renderSignalHistory();
+    }
+
+    loadSignalHistory();
+    renderSignalHistory();
+
+    document.querySelectorAll("[data-hist-filter]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        historyFilter = btn.dataset.histFilter || "ALL";
+        renderSignalHistory();
+      });
+    });
+
+    document.getElementById("signalHistoryList").addEventListener("click", e => {
+      const btn = e.target.closest("[data-wl-id]");
+      if (!btn) return;
+      const id = btn.dataset.wlId;
+      const outcome = btn.dataset.wl;
+      const target = signalHistory.find(x => x.id === id);
+      if (!target) return;
+      target.outcome = target.outcome === outcome ? "PENDING" : outcome;
+      saveSignalHistory();
+      renderSignalHistory();
+    });
+
+    document.getElementById("clearHistoryBtn").addEventListener("click", () => {
+      signalHistory = [];
+      saveSignalHistory();
+      renderSignalHistory();
+    });
+
+    document.getElementById("exportAuditJsonBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(signalHistory, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `tsm_trader99_audit_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
 
     const pages = {
       login: document.getElementById("pageLogin"),
@@ -1305,11 +1534,19 @@
           setScanResult("error", "NO TRADE", d.detail || "API failure — Analysis error");
           return;
         }
+        const metaLine = d.filter_reason ? `<br><span style="font-size:10.5px;color:var(--cyan);">${d.filter_reason}</span>` : "";
         setScanResult(
           "ok",
           "VERIFIED",
-          `<b>${d.signal}</b> (${d.confidence}%)<br><span style="font-size:11.5px;opacity:0.88;">${selectedPair} • ${mode} • ${tf} • ${d.trend}</span>`
+          `<b>${d.signal}</b> (${d.confidence}%)<br><span style="font-size:11.5px;opacity:0.88;">${selectedPair} • ${mode} • ${tf} • ${d.trend}</span>${metaLine}`
         );
+        appendSignalHistory({
+          pair: selectedPair,
+          mode,
+          tf,
+          signal: d.signal,
+          confidence: d.confidence
+        });
       } catch (_) {
         setScanResult("error", "API FAIL", "NO TRADE — Network/API failure while analyzing chart.");
       }
