@@ -1722,7 +1722,7 @@
       fd.append("trade_time", tf);
 
       try {
-        const r = await fetch("/api/analyze", {
+        let r = await fetch("/api/analyze", {
           method: "POST",
           cache: "no-store",
           headers: token ? { "X-Access-Key": token } : {},
@@ -1730,6 +1730,14 @@
         });
         let d = {};
         try { d = await r.json(); } catch (_) { d = {}; }
+        const isEmptyPayload = !d || typeof d !== "object" || Object.keys(d).length === 0;
+        if ((isEmptyPayload || r.status === 404 || r.status === 405) && typeof window.__TSM_ANALYZE_BRIDGE__ === "function") {
+          const fb = await window.__TSM_ANALYZE_BRIDGE__(fd, token);
+          if (fb && fb.data) {
+            r = { ok: fb.status >= 200 && fb.status < 300, status: fb.status };
+            d = fb.data;
+          }
+        }
         if (r.status === 401 || r.status === 403) {
           token = "";
           setScanResult("error", "AUTH LOCK", "Session expired. Please login again.");
@@ -1775,6 +1783,16 @@
           sampleType: "LIVE"
         });
       } catch (_) {
+        if (typeof window.__TSM_ANALYZE_BRIDGE__ === "function") {
+          const fb = await window.__TSM_ANALYZE_BRIDGE__(fd, token);
+          if (fb && fb.data && fb.status === 200) {
+            const d = fb.data;
+            const sig = String(d.signal || "WAIT / NO TRADE");
+            const confNum = Number(d.confidence ?? 55);
+            setScanResult("ok", "BRIDGE OK", `<b>${sig}</b> (${confNum}%)<br><span style="font-size:11.5px;opacity:0.88;">${selectedPair} • ${mode} • ${tf} • ${d.trend || ""}</span>`);
+            return;
+          }
+        }
         setScanResult("error", "API FAIL", "NO TRADE — Network/API failure while analyzing chart.");
       }
     }
