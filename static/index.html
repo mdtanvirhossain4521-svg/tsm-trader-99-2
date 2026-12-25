@@ -888,15 +888,20 @@
     const FALLBACK = {
       OTC: [
         "USD/BDT (OTC)", "USD/BRL (OTC)", "EUR/USD (OTC)", "GBP/USD (OTC)",
-        "AUD/CAD (OTC)", "USD/JPY (OTC)", "EUR/GBP (OTC)", "CAD/CHF (OTC)"
+        "AUD/CAD (OTC)", "USD/JPY (OTC)", "EUR/GBP (OTC)", "CAD/CHF (OTC)",
+        "AUD/USD (OTC)", "NZD/USD (OTC)", "USD/CHF (OTC)", "EUR/JPY (OTC)",
+        "GBP/JPY (OTC)", "CHF/JPY (OTC)", "USD/CAD (OTC)", "EUR/AUD (OTC)"
       ],
       REAL: [
         "EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD",
-        "USD/CHF", "EUR/JPY", "GBP/JPY", "NZD/USD"
+        "USD/CHF", "EUR/JPY", "GBP/JPY", "NZD/USD",
+        "USD/CAD", "EUR/GBP", "AUD/CAD", "CAD/CHF",
+        "EUR/AUD", "GBP/CAD", "CHF/JPY", "AUD/JPY"
       ]
     };
     const OTC_TFS = ["5S", "10S", "15S", "30S", "1M", "5M", "15M", "1H", "4H", "1D"];
     const REAL_TFS = ["1M", "5M", "15M", "1H", "4H", "1D"];
+    const MARKET_ALLOWED_TFS = { OTC: OTC_TFS, REAL: REAL_TFS };
     const HISTORY_STORAGE_KEY = "tsm_trader99_signal_history_v1";
 
     let token = "";
@@ -904,9 +909,17 @@
     let tf = "1M";
     let selectedPair = "";
     let currentPairsList = [...FALLBACK.OTC];
+    let activeMarketTfs = { OTC: [...OTC_TFS], REAL: [...REAL_TFS] };
     let scanBusy = false; // Phase 1.1: single-analysis lock
     let historyFilter = "ALL";
     let signalHistory = [];
+
+    function isPairModeAligned(targetMode, pair) {
+      const clean = String(pair || "").trim().toUpperCase();
+      if (!clean) return false;
+      const hasOtc = clean.includes("(OTC)") || clean.endsWith(" OTC");
+      return targetMode === "OTC" ? hasOtc : !hasOtc;
+    }
 
     function loadSignalHistory() {
       try {
@@ -1070,7 +1083,7 @@
     updateClocks();
 
     function applyMarketTimeframes(nextMode) {
-      const allowed = nextMode === "REAL" ? REAL_TFS : OTC_TFS;
+      const allowed = activeMarketTfs[nextMode] || MARKET_ALLOWED_TFS[nextMode] || OTC_TFS;
       if (!allowed.includes(tf)) tf = "1M";
       document.querySelectorAll("#scanTfBar .scan-tf-btn").forEach(btn => {
         const code = btn.dataset.tf;
@@ -1100,7 +1113,7 @@
       sSel.innerHTML = opts;
 
       if (filtered.length) {
-        if (!filtered.includes(selectedPair)) selectedPair = filtered[0];
+        if (!filtered.includes(selectedPair) || !isPairModeAligned(mode, selectedPair)) selectedPair = filtered[0];
         aSel.value = selectedPair;
         sSel.value = selectedPair;
       } else if (!q) {
@@ -1111,7 +1124,7 @@
 
     async function loadPairs(nextMode) {
       if (scanBusy) return;
-      mode = nextMode;
+      mode = nextMode === "REAL" ? "REAL" : "OTC";
       ["autoOtcBtn", "scanOtcBtn"].forEach(id => document.getElementById(id).classList.toggle("active", mode === "OTC"));
       ["autoRealBtn", "scanRealBtn"].forEach(id => document.getElementById(id).classList.toggle("active", mode === "REAL"));
       applyMarketTimeframes(mode);
@@ -1130,6 +1143,10 @@
         }
         if (r.ok) {
           const d = await r.json();
+          if (Array.isArray(d.allowed_timeframes) && d.allowed_timeframes.length) {
+            activeMarketTfs[mode] = d.allowed_timeframes.slice();
+            applyMarketTimeframes(mode);
+          }
           if (Array.isArray(d.pairs) && d.pairs.length) {
             populatePairs(d.pairs.map(x => x.pair || x), searchVal);
           }
@@ -1488,10 +1505,8 @@
         return;
       }
 
-      const pairLooksValid = Boolean(selectedPair) &&
-        ((mode === "OTC" && selectedPair.toUpperCase().includes("OTC")) ||
-         (mode === "REAL" && !selectedPair.toUpperCase().includes("OTC")));
-      const allowedTfs = mode === "REAL" ? REAL_TFS : OTC_TFS;
+      const pairLooksValid = isPairModeAligned(mode, selectedPair);
+      const allowedTfs = activeMarketTfs[mode] || MARKET_ALLOWED_TFS[mode] || OTC_TFS;
       const tfLooksValid = allowedTfs.includes(tf);
 
       if (!pairLooksValid || !tfLooksValid) {
@@ -1535,10 +1550,13 @@
           return;
         }
         const metaLine = d.filter_reason ? `<br><span style="font-size:10.5px;color:var(--cyan);">${d.filter_reason}</span>` : "";
+        const srcLine = d.market_validation && d.market_validation.source_status
+          ? `<br><span style="font-size:10px;opacity:0.78;">Source: ${d.market_validation.source_status} • Pairs: ${d.market_validation.supported_count}</span>`
+          : "";
         setScanResult(
           "ok",
           "VERIFIED",
-          `<b>${d.signal}</b> (${d.confidence}%)<br><span style="font-size:11.5px;opacity:0.88;">${selectedPair} • ${mode} • ${tf} • ${d.trend}</span>${metaLine}`
+          `<b>${d.signal}</b> (${d.confidence}%)<br><span style="font-size:11.5px;opacity:0.88;">${selectedPair} • ${mode} • ${tf} • ${d.trend}</span>${metaLine}${srcLine}`
         );
         appendSignalHistory({
           pair: selectedPair,
